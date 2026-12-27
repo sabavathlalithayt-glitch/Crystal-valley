@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Global Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsernameKey(key) {
+      return key is string && key.size() >= 3 && key.size() <= 16 && key.matches('^[a-z0-9_]{3,16}$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 16 && name.matches('^[a-zA-Z0-9_]{3,16}$');
+    }
+
+    function isValidAvatar(avatar) {
+      return avatar is string && avatar in ['neel', 'mira', 'tara'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCollectedIndices(indices) {
+      return indices is list &&
+             indices.size() <= 10 &&
+             (indices.size() == 0 || (indices[0] is int && indices[0] >= 0 && indices[0] <= 9));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'uid', 'username', 'usernameLowercase', 'email', 'avatar',
+               'preferredHero', 'soundEnabled', 'autoDayEnabled',
+               'totalCrystals', 'gamesPlayed', 'totalPlayTimeSec', 'bestTimeSec',
+               'collectedIndices', 'currentRunTimeSec',
+               'createdAt', 'lastLoginAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'username', 'usernameLowercase', 'email', 'avatar',
+               'preferredHero', 'soundEnabled', 'autoDayEnabled',
+               'totalCrystals', 'gamesPlayed', 'totalPlayTimeSec', 'bestTimeSec',
+               'collectedIndices', 'currentRunTimeSec',
+               'createdAt', 'lastLoginAt', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+             isValidUsername(data.username) &&
+             isValidUsernameKey(data.usernameLowercase) &&
+             data.usernameLowercase == data.username.lower() &&
+             data.email is string && data.email.size() <= 200 &&
+             isValidAvatar(data.avatar) &&
+             data.preferredHero is int && data.preferredHero >= 0 && data.preferredHero <= 2 &&
+             data.soundEnabled is bool &&
+             data.autoDayEnabled is bool &&
+             data.totalCrystals is int && data.totalCrystals >= 0 && data.totalCrystals <= 1000000 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000 &&
+             data.totalPlayTimeSec is int && data.totalPlayTimeSec >= 0 && data.totalPlayTimeSec <= 100000000 &&
+             data.bestTimeSec is int && data.bestTimeSec >= 0 && data.bestTimeSec <= 86400 &&
+             isValidCollectedIndices(data.collectedIndices) &&
+             data.currentRunTimeSec is int && data.currentRunTimeSec >= 0 && data.currentRunTimeSec <= 86400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             isValidTimestamp(data.lastLoginAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUsernameReservation(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'username', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             isValidUsername(data.username) &&
+             data.username.lower() == usernameLower &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPublicPlayer(data, userId) {
+      return data.keys().hasAll([
+               'uid', 'username', 'avatar',
+               'totalCrystals', 'gamesPlayed', 'bestTimeSec', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'username', 'avatar',
+               'totalCrystals', 'gamesPlayed', 'bestTimeSec', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+             isValidUsername(data.username) &&
+             isValidAvatar(data.avatar) &&
+             data.totalCrystals is int && data.totalCrystals >= 0 && data.totalCrystals <= 1000000 &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000 &&
+             data.bestTimeSec is int && data.bestTimeSec >= 0 && data.bestTimeSec <= 86400 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — Owner-only private profile & game save
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId) &&
+                       // Enforce clean starting stats on account initialization
+                       incoming().totalCrystals == 0 &&
+                       incoming().gamesPlayed == 0 &&
+                       incoming().totalPlayTimeSec == 0 &&
+                       incoming().bestTimeSec == 0 &&
+                       incoming().currentRunTimeSec == 0 &&
+                       incoming().collectedIndices.size() == 0 &&
+                       // Atomically verify username reservation exists and belongs to caller
+                       existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLowercase)) &&
+                       getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLowercase)).data.uid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Record returning login timestamp
+                         incoming().diff(existing()).affectedKeys().hasOnly(['lastLoginAt', 'updatedAt']) ||
+                         // Action 2: Update profile (avatar and/or unique username)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLowercase', 'avatar', 'updatedAt']) &&
+                           (
+                             incoming().usernameLowercase == existing().usernameLowercase ||
+                             (
+                               existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLowercase)) &&
+                               getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLowercase)).data.uid == request.auth.uid
+                             )
+                           )
+                         ) ||
+                         // Action 3: Update player preferences
+                         incoming().diff(existing()).affectedKeys().hasOnly(['preferredHero', 'soundEnabled', 'autoDayEnabled', 'updatedAt']) ||
+                         // Action 4: Save gameplay progress with anti-tamper monotonic delta bounds
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'totalCrystals', 'gamesPlayed', 'totalPlayTimeSec',
+                             'bestTimeSec', 'collectedIndices', 'currentRunTimeSec', 'updatedAt'
+                           ]) &&
+                           incoming().totalCrystals >= existing().totalCrystals &&
+                           incoming().totalCrystals <= existing().totalCrystals + 10 &&
+                           incoming().gamesPlayed >= existing().gamesPlayed &&
+                           incoming().gamesPlayed <= existing().gamesPlayed + 1 &&
+                           incoming().totalPlayTimeSec >= existing().totalPlayTimeSec &&
+                           incoming().totalPlayTimeSec <= existing().totalPlayTimeSec + 3600 &&
+                           (
+                             existing().bestTimeSec == 0 ||
+                             (incoming().bestTimeSec > 0 && incoming().bestTimeSec <= existing().bestTimeSec)
+                           )
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /usernames/{usernameLower} — Case-insensitive uniqueness reservation lock
+    // -------------------------------------------------------------------------
+    match /usernames/{usernameLower} {
+      // Allow single-document availability lookup only; disallow collection scraping
+      allow get: if isSignedIn() && isValidUsernameKey(usernameLower);
+      allow list: if false;
+
+      // Never allow overwriting another player's reservation
+      allow create: if isSignedIn() &&
+                       isValidUsernameKey(usernameLower) &&
+                       isValidUsernameReservation(incoming(), usernameLower) &&
+                       !exists(/databases/$(database)/documents/usernames/$(usernameLower));
+
+      allow update: if false;
+
+      // Allow owner to release their previous username reservation during rename
+      allow delete: if isSignedIn() &&
+                       isValidUsernameKey(usernameLower) &&
+                       existing().uid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /publicPlayers/{userId} — Zero-PII public leaderboard (NO email!)
+    // -------------------------------------------------------------------------
+    match /publicPlayers/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidPublicPlayer(incoming(), userId) &&
+                       incoming().totalCrystals == 0 &&
+                       incoming().gamesPlayed == 0 &&
+                       incoming().bestTimeSec == 0 &&
+                       existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+                       getAfter(/databases/$(database)/documents/users/$(userId)).data.username == incoming().username;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPublicPlayer(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == existing().uid && (
+                         // Action 1: Sync public identity after avatar or username change
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatar', 'updatedAt']) &&
+                           getAfter(/databases/$(database)/documents/users/$(userId)).data.username == incoming().username &&
+                           getAfter(/databases/$(database)/documents/users/$(userId)).data.avatar == incoming().avatar
+                         ) ||
+                         // Action 2: Sync leaderboard stats with monotonic anti-tamper bounds
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'totalCrystals', 'gamesPlayed', 'bestTimeSec', 'updatedAt'
+                           ]) &&
+                           incoming().totalCrystals >= existing().totalCrystals &&
+                           incoming().totalCrystals <= existing().totalCrystals + 10 &&
+                           incoming().gamesPlayed >= existing().gamesPlayed &&
+                           incoming().gamesPlayed <= existing().gamesPlayed + 1 &&
+                           (
+                             existing().bestTimeSec == 0 ||
+                             (incoming().bestTimeSec > 0 && incoming().bestTimeSec <= existing().bestTimeSec)
+                           )
+                         )
+                       );
+
+      allow delete: if false;
+    }
+  }
+}

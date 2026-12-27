@@ -1,0 +1,25 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val DeepNavy = Color(0xFF071B24)
+val DeepNavyLight = Color(0xFF0A2430)
+val DarkCyan = Color(0xFF0B3038)
+val DarkCyanElevated = Color(0xFF103F49)
+val GlassSurface = Color(0xCC0B2C34)
+val GlassSurfaceStrong = Color(0xE609252C)
+val CrystalCyan = Color(0xFF49E6E0)
+val CrystalCyanBright = Color(0xFF9FFCF7)
+val Turquoise = Color(0xFF20BDB4)
+val TurquoiseDeep = Color(0xFF137F82)
+val FrostWhite = Color(0xFFF5FFFF)
+val MistText = Color(0xFFA9D3D8)
+val SubtleBorder = Color(0x5549E6E0)
+val StrongBorder = Color(0xAA49E6E0)
+val CoralError = Color(0xFFFF6B73)
+val CoralContainer = Color(0xFF3E1920)
+val AmberWarn = Color(0xFFFFD166)
+val AmberContainer = Color(0xFF3B2E12)
+val EmeraldOk = Color(0xFF5BF0B0)
+val OnCyan = Color(0xFF042127)
+val ScrimDark = Color(0xCC041117)

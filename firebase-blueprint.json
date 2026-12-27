@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player account, preferences, and saved Crystal Valley progress. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username, 3-16 chars, letters/numbers/underscores."
+        },
+        "usernameLowercase": {
+          "type": "string",
+          "description": "Lowercase normalized username used for case-insensitive uniqueness."
+        },
+        "email": {
+          "type": "string",
+          "description": "Private account email address visible only to the owner."
+        },
+        "avatar": {
+          "type": "string",
+          "enum": ["neel", "mira", "tara"],
+          "description": "Selected Crystal Valley avatar key."
+        },
+        "preferredHero": {
+          "type": "integer",
+          "description": "In-game 3D hero index (0=Neel, 1=Mira, 2=Tara)."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether in-game engine and chime sound effects are enabled."
+        },
+        "autoDayEnabled": {
+          "type": "boolean",
+          "description": "Default Auto Day cycle state when launching gameplay."
+        },
+        "totalCrystals": {
+          "type": "integer",
+          "description": "Cumulative crystals collected across all sessions."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed 10-crystal runs."
+        },
+        "totalPlayTimeSec": {
+          "type": "integer",
+          "description": "Total cumulative active play time in seconds."
+        },
+        "bestTimeSec": {
+          "type": "integer",
+          "description": "Fastest completed 10-crystal run time in seconds (0 if none completed)."
+        },
+        "collectedIndices": {
+          "type": "array",
+          "description": "Crystal indices (0-9) collected in the current unfinished run."
+        },
+        "currentRunTimeSec": {
+          "type": "integer",
+          "description": "Elapsed seconds for the current unfinished run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation server timestamp (FieldValue.serverTimestamp()). Immutable."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest session sign-in server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "usernameLowercase",
+        "email",
+        "avatar",
+        "preferredHero",
+        "soundEnabled",
+        "autoDayEnabled",
+        "totalCrystals",
+        "gamesPlayed",
+        "totalPlayTimeSec",
+        "bestTimeSec",
+        "collectedIndices",
+        "currentRunTimeSec",
+        "createdAt",
+        "lastLoginAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Race-safe uniqueness lock keyed by lowercase username.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Original casing chosen by owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Reservation server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "PublicPlayer": {
+      "title": "PublicPlayer",
+      "description": "Zero-PII public leaderboard entry (never stores email or private settings).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Public display username."
+        },
+        "avatar": {
+          "type": "string",
+          "enum": ["neel", "mira", "tara"],
+          "description": "Selected Crystal Valley avatar key."
+        },
+        "totalCrystals": {
+          "type": "integer",
+          "description": "Total crystals collected."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed runs."
+        },
+        "bestTimeSec": {
+          "type": "integer",
+          "description": "Fastest completed run time in seconds (0 if none)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "avatar",
+        "totalCrystals",
+        "gamesPlayed",
+        "bestTimeSec",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private player profile, preferences, and saved run state."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Case-insensitive unique username reservation documents (get-only availability checks; no list)."
+    },
+    "/publicPlayers/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayer" },
+      "description": "Zero-PII public leaderboard stats readable by authenticated players."
+    }
+  }
+}

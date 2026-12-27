@@ -1,0 +1,6 @@
+{
+  "name": "Crystal Valley",
+  "description": "An account-based 3D crystal exploration game with Google Sign-In, unique usernames, player profiles, leaderboard, and preserved Three.js gameplay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
