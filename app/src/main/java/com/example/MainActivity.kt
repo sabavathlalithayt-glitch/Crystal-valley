@@ -174,6 +174,16 @@ private fun AuthenticatedCrystalValley(
         )
     }
 
+    val currentRoute = when (val s = profileState) {
+        UiState.Loading -> "loading"
+        is UiState.Error -> "error"
+        is UiState.Success -> when {
+            s.data == null -> "setup"
+            isPlaying -> "playing"
+            else -> "home"
+        }
+    }
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(
@@ -184,12 +194,12 @@ private fun AuthenticatedCrystalValley(
         containerColor = MaterialTheme.colorScheme.background
     ) { _ ->
         AnimatedContent(
-            targetState = Triple(profileState, isPlaying, uid),
+            targetState = currentRoute,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "app_screen_transition"
-        ) { (state, playing, _) ->
-            when (state) {
-                UiState.Loading -> CrystalValleyBackdrop {
+        ) { route ->
+            when (route) {
+                "loading" -> CrystalValleyBackdrop {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = CrystalCyan)
@@ -203,49 +213,52 @@ private fun AuthenticatedCrystalValley(
                     }
                 }
 
-                is UiState.Error -> CrystalValleyBackdrop {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        GlassCard {
-                            Text(
-                                text = "Connection Issue",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = FrostWhite,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MistText,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(18.dp))
-                            CrystalGlowButton(
-                                text = "Sign Out",
-                                onClick = { executeSignOut() }
-                            )
+                "error" -> {
+                    val errorMsg = (profileState as? UiState.Error)?.message ?: "Connection error."
+                    CrystalValleyBackdrop {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GlassCard {
+                                Text(
+                                    text = "Connection Issue",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = FrostWhite,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = errorMsg,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MistText,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                CrystalGlowButton(
+                                    text = "Sign Out",
+                                    onClick = { executeSignOut() }
+                                )
+                            }
                         }
                     }
                 }
 
-                is UiState.Success -> {
-                    val profile = state.data
-                    if (profile == null) {
-                        UsernameSetupScreen(
-                            email = email,
-                            availabilityState = usernameCheckState,
-                            isSaving = isSaving,
-                            formError = formError,
-                            onUsernameChanged = { vm.checkUsernameDebounced(it) },
-                            onConfirm = { name, avatar -> vm.confirmInitialUsername(name, avatar) },
-                            onLogoutClick = { showLogoutConfirm = true }
-                        )
-                    } else if (playing) {
+                "setup" -> UsernameSetupScreen(
+                    email = email,
+                    availabilityState = usernameCheckState,
+                    isSaving = isSaving,
+                    formError = formError,
+                    onUsernameChanged = { vm.checkUsernameDebounced(it) },
+                    onConfirm = { name, avatar -> vm.confirmInitialUsername(name, avatar) },
+                    onLogoutClick = { showLogoutConfirm = true }
+                )
+
+                "playing" -> {
+                    val profile = (profileState as? UiState.Success)?.data
+                    if (profile != null) {
                         CrystalValleyGameScreen(
                             profile = profile,
                             onCrystalCollected = { indices, runTime ->
@@ -263,7 +276,12 @@ private fun AuthenticatedCrystalValley(
                                 isPlaying = false
                             }
                         )
-                    } else {
+                    }
+                }
+
+                else -> {
+                    val profile = (profileState as? UiState.Success)?.data
+                    if (profile != null) {
                         HomeScreen(
                             profile = profile,
                             syncStatus = syncStatus,

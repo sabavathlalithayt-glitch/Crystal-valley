@@ -163,12 +163,12 @@ fun CrystalValleyGameScreen(
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val webViewHolder = remember { arrayOfNulls<WebView>(1) }
     var webGlError by remember { mutableStateOf<String?>(null) }
     var reloadNonce by remember { mutableIntStateOf(0) }
 
     fun flushAndExit() {
-        val wv = webViewRef
+        val wv = webViewHolder[0]
         if (wv == null) {
             onExitToHome()
             return
@@ -197,10 +197,10 @@ fun CrystalValleyGameScreen(
         }
     }
 
-    // Lifecycle pause/resume/destroy guard (prevents duplicate renderers & leaks)
-    DisposableEffect(lifecycleOwner, webViewRef) {
+    // Lifecycle pause/resume guard (never keyed on WebView ref so it won't destroy on mount)
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            val wv = webViewRef ?: return@LifecycleEventObserver
+            val wv = webViewHolder[0] ?: return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     wv.evaluateJavascript("window.__CV_FLUSH && window.__CV_FLUSH(); window.__CV_PAUSE && window.__CV_PAUSE();", null)
@@ -216,13 +216,6 @@ fun CrystalValleyGameScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            webViewRef?.let { wv ->
-                wv.evaluateJavascript("window.__CV_PAUSE && window.__CV_PAUSE();", null)
-                wv.removeJavascriptInterface("CrystalValleyBridge")
-                wv.stopLoading()
-                wv.destroy()
-            }
-            webViewRef = null
         }
     }
 
@@ -304,9 +297,16 @@ fun CrystalValleyGameScreen(
                                 return true
                             }
                         }
-                        webViewRef = this
+                        webViewHolder[0] = this
                         loadUrl(GAME_ASSET_URL)
                     }
+                },
+                onRelease = { wv ->
+                    if (webViewHolder[0] === wv) webViewHolder[0] = null
+                    wv.evaluateJavascript("window.__CV_PAUSE && window.__CV_PAUSE();", null)
+                    wv.removeJavascriptInterface("CrystalValleyBridge")
+                    wv.stopLoading()
+                    wv.destroy()
                 }
             )
             }
