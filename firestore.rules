@@ -247,5 +247,44 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // -------------------------------------------------------------------------
+    // /serverPresence/{userId} — Zero-PII real-time 3D multiplayer presence
+    // -------------------------------------------------------------------------
+    function isValidServerPresence(data, userId) {
+      return data.keys().hasAll([
+               'uid', 'username', 'hero', 'x', 'y', 'z', 'face',
+               'vehicle', 'colorIndex', 'crystals', 'inServer', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'username', 'hero', 'x', 'y', 'z', 'face',
+               'vehicle', 'colorIndex', 'crystals', 'inServer', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+             isValidUsername(data.username) &&
+             data.hero is int && data.hero >= 0 && data.hero <= 2 &&
+             data.x is number && data.x >= -250 && data.x <= 250 &&
+             data.y is number && data.y >= -20 && data.y <= 120 &&
+             data.z is number && data.z >= -1500 && data.z <= 1500 &&
+             data.face is number && data.face >= -100 && data.face <= 100 &&
+             data.vehicle is string && data.vehicle in ['', 'bike', 'car'] &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 6 &&
+             data.crystals is int && data.crystals >= 0 && data.crystals <= 10 &&
+             data.inServer is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /serverPresence/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create, update: if isSignedIn() &&
+                               isValidId(userId) &&
+                               request.auth.uid == userId &&
+                               isValidServerPresence(incoming(), userId);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId;
+    }
   }
 }

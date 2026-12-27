@@ -258,9 +258,11 @@ private fun AuthenticatedCrystalValley(
 
                 "playing" -> {
                     val profile = (profileState as? UiState.Success)?.data
+                    val serverPeers by vm.serverPeersState.collectAsStateWithLifecycle()
                     if (profile != null) {
                         CrystalValleyGameScreen(
                             profile = profile,
+                            serverPeers = serverPeers,
                             onCrystalCollected = { indices, runTime ->
                                 vm.onGameCrystalCollected(indices, runTime)
                             },
@@ -270,8 +272,13 @@ private fun AuthenticatedCrystalValley(
                             onProgressTick = { runTime, delta, indices ->
                                 vm.onGameProgressTick(runTime, delta, indices)
                             },
+                            onPresenceUpdate = { name, hero, x, y, z, face, vehicle, colorIdx, crystals, inServer ->
+                                vm.onGamePresenceUpdate(name, hero, x, y, z, face, vehicle, colorIdx, crystals, inServer)
+                            },
+                            onLeaveServer = { vm.onGameLeaveServer() },
                             onOpenLeaderboard = { showLeaderboard = true },
                             onExitToHome = {
+                                vm.onGameLeaveServer()
                                 vm.flushPendingProgress(profile)
                                 isPlaying = false
                             }

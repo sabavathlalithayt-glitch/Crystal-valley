@@ -318,14 +318,62 @@ $('st').onclick=start;$('bk').onclick=()=>ride('bike');$('cr').onclick=()=>ride(
 for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=0}
 let shop=null;function menu(t){if(t===shop)return;shop=t;$('m').replaceChildren(...(t?models.map((q,i)=>{const b=document.createElement('button');b.textContent=q[0];b.onclick=()=>get(i);return b}):[]))}
 // multiplayer
-let room=null,sent=0;const others=new Map();
-window.claude?.use('room').then(r=>{room=r}).catch(()=>{});
-function sync(now){if(!room||!room.connected())return;if(now-sent>100){sent=now;room.presence({y:+me.y.toFixed(2),x:+me.x.toFixed(2),z:+me.z.toFixed(2),f:+face.toFixed(2),v:vehicle,c:vehicle?look[vehicle]:0,s:server,p:got}).catch(()=>{})}
-const seen=new Set();for(const q of room.peers()){const d=q.presence;if(q.sameTab||!server||d.s!==1||!Number.isFinite(d.x)||!Number.isFinite(d.z)||!Number.isFinite(d.f))continue;seen.add(q.peer);let o=others.get(q.peer);
-if(!o){o={g:new T.Group(),man:person(col('.95,.4,.7')),bike:makeBike(0),car:makeCar(0)};o.g.add(o.man,o.bike.g,o.car.g);scene.add(o.g);label(o.g,'Player');o.g.position.set(d.x,0,d.z);others.set(q.peer,o);say('A player joined your server!')}o.p=d.p|0;
-const x=mix(o.g.position.x,T.MathUtils.clamp(d.x,-190,190),.2),z=mix(o.g.position.z,d.z,.2);o.g.position.set(x,d.v&&Number.isFinite(d.y)?T.MathUtils.clamp(d.y,-2,60):H(x,z),z);
+let room=null,sent=0,cvPeersList=[],cvUsername='Player',cvLastSig='',cvLastHeartbeat=0;const others=new Map();
+if(_cvBridge&&_cvBridge.onPresenceUpdate){
+  room={
+    connected:()=>true,
+    peers:()=>cvPeersList,
+    presence:d=>{
+      if(!d||d.s!==1)return Promise.resolve();
+      const now=performance.now();
+      const wf=Math.atan2(Math.sin(d.f||0),Math.cos(d.f||0));
+      const payload={
+        username:cvUsername,
+        hero:(save.ch|0)%3,
+        x:Math.max(-250,Math.min(250,+(d.x||0).toFixed(2))),
+        y:Math.max(-20,Math.min(120,+(d.y||0).toFixed(2))),
+        z:Math.max(-1500,Math.min(1500,+(d.z||0).toFixed(2))),
+        f:+wf.toFixed(2),
+        v:d.v==='bike'||d.v==='car'?d.v:'',
+        c:Math.max(0,Math.min(6,d.c|0)),
+        p:Math.max(0,Math.min(10,d.p|0)),
+        s:1
+      };
+      const sig=`${Math.round(payload.x*2)},${Math.round(payload.z*2)},${Math.round(payload.f*5)},${payload.v},${payload.c},${payload.p},${payload.hero}`;
+      if(sig!==cvLastSig||now-cvLastHeartbeat>10000){
+        cvLastSig=sig;cvLastHeartbeat=now;
+        try{_cvBridge.onPresenceUpdate(JSON.stringify(payload))}catch(_){}
+      }
+      return Promise.resolve();
+    }
+  };
+}else{
+  window.claude?.use('room').then(r=>{room=r}).catch(()=>{});
+}
+window.__CV_SET_PEERS=function(list){
+  if(!Array.isArray(list))return;
+  cvPeersList=list.map(p=>({
+    peer:String(p.peer||''),
+    sameTab:false,
+    username:String(p.username||'Player'),
+    presence:{
+      y:Number(p.y)||0,
+      x:Number(p.x)||0,
+      z:Number(p.z)||0,
+      f:Number(p.f)||0,
+      v:p.v==='bike'||p.v==='car'?p.v:'',
+      c:p.c|0,
+      s:p.s|0,
+      p:p.p|0
+    }
+  })).filter(q=>q.peer);
+};
+function sync(now){if(!room||!room.connected())return;const interval=_cvBridge?400:100;if(server&&now-sent>interval){sent=now;room.presence({y:+me.y.toFixed(2),x:+me.x.toFixed(2),z:+me.z.toFixed(2),f:+face.toFixed(2),v:vehicle,c:vehicle?look[vehicle]:0,s:server,p:got}).catch(()=>{})}
+const seen=new Set();for(const q of room.peers()){const d=q.presence;if(q.sameTab||!server||d.s!==1||!Number.isFinite(d.x)||!Number.isFinite(d.z)||!Number.isFinite(d.f))continue;seen.add(q.peer);let o=others.get(q.peer);const pname=q.username||'Player';
+if(!o){o={name:pname,g:new T.Group(),man:person(col('.95,.4,.7')),bike:makeBike(0),car:makeCar(0)};o.g.add(o.man,o.bike.g,o.car.g);scene.add(o.g);label(o.g,pname);o.g.position.set(d.x,0,d.z);others.set(q.peer,o);say(pname+' joined your server!')}o.name=pname;o.p=d.p|0;
+const x=mix(o.g.position.x,T.MathUtils.clamp(d.x,-190,190),.18),z=mix(o.g.position.z,d.z,.18);o.g.position.set(x,d.v&&Number.isFinite(d.y)?T.MathUtils.clamp(d.y,-2,60):H(x,z),z);
 for(const k of['man','bike','car']){const e=k=='man'?o.man:o[k].g;e.rotation.y=d.f;e.visible=k=='car'?d.v=='car':k=='bike'?d.v=='bike':d.v!='car';if(k!='man')if(k=='car'&&d.v=='car'&&o.style!==d.c&&d.c>=0&&d.c<7){o.g.remove(o.car.g);o.car=makeCar(d.c|0);o.g.add(o.car.g);o.style=d.c}o[k].paint.forEach(p=>p.material=gl(hues[[0,1,2].includes(d.c)?d.c:0]))}}
-for(const[id,o]of others)if(!seen.has(id)){scene.remove(o.g);others.delete(id)}$('on').textContent=server?`Players online: ${seen.size+1}`:'Solo'}
+for(const[id,o]of others)if(!seen.has(id)){scene.remove(o.g);others.delete(id)}$('on').textContent=server?`Players online: ${seen.size+1}`:(cvUsername&&cvUsername!=='Player'?'Player: '+cvUsername:'Solo')}
 $('act').onclick=use;
 const keys={},pads={};let yaw=0,pitch=.25,phase=0,face=0,got=0;const me=V(roadX(0),0,0);
 onkeydown=e=>{keys[e.code]=1;if(!e.repeat&&e.code=='KeyB')ride('bike');if(!e.repeat&&e.code=='KeyF')start();if(!e.repeat&&e.code=='KeyE')use()};onkeyup=e=>keys[e.code]=0;
@@ -364,17 +412,18 @@ pick((save.ch|0)%3);$('ch').onclick=()=>{save.ch=((save.ch|0)+1)%3;store();pick(
 let server=0,intro=0,warping=false;
 const SERVER='Crystal Valley Server',online=()=>!!room&&room.connected();
 const countOn=()=>online()?room.peers().filter(q=>!q.sameTab&&q.presence.s===1&&Number.isFinite(q.presence.x)).length:0;
-if(_cvBridge)$('sv').textContent='Leaderboard';
-$('sv').onclick=()=>{if(_cvBridge&&_cvBridge.onOpenLeaderboard){_cvBridge.onOpenLeaderboard();return}const l=$('list');if(!l.hidden){l.hidden=true;return}const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{l.hidden=true;f()};return b};
-l.replaceChildren('Server',server?mk('Leave server',()=>enter(0)):mk(`${SERVER}: ${online()?countOn()+' playing':'not connected'}`,warp),mk('Close',()=>{}));l.hidden=false};
-function enter(i){server=i;sent=0;$('board').hidden=!i;if(!i){say('You left the server.');return}pending=resting=null;spd=vy=0;air=false;me.z=-Math.random()*10;me.x=roadX(me.z)+Math.random()*8-4;me.y=H(me.x,me.z);face=Math.PI;yaw=0;intro=1;say('You joined the server. Other players show as white dots on the radar.')}
+$('sv').onclick=()=>{const l=$('list');if(!l.hidden){l.hidden=true;return}const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{l.hidden=true;f()};return b};
+const items=['Crystal Valley Server',server?mk('Leave server',()=>enter(0)):mk(`${SERVER}: ${online()?countOn()+' playing':'offline'}`,warp)];
+if(_cvBridge&&_cvBridge.onOpenLeaderboard)items.push(mk('Leaderboard',()=>_cvBridge.onOpenLeaderboard()));
+items.push(mk('Close',()=>{}));l.replaceChildren(...items);l.hidden=false};
+function enter(i){server=i;sent=0;cvLastSig='';cvLastHeartbeat=0;$('board').hidden=!i;if(!i){try{if(_cvBridge&&_cvBridge.onLeaveServer)_cvBridge.onLeaveServer()}catch(_){}say('You left the server.');return}pending=resting=null;spd=vy=0;air=false;me.z=-Math.random()*10;me.x=roadX(me.z)+Math.random()*8-4;me.y=H(me.x,me.z);face=Math.PI;yaw=0;intro=1;say('You joined the server. Other players show as white dots on the radar.')}
 function warp(){if(warping)return;warping=true;const w=$('warp'),c=$('wc'),x=c.getContext('2d'),t0=performance.now(),n=countOn();let moved=false;c.width=480;c.height=270;w.hidden=false;
 const step=now=>{const t=Math.max(0,(now-t0)/2800);x.fillStyle='rgba(5,3,26,.35)';x.fillRect(0,0,480,270);
 for(let k=0;k<90;k++){const a=k*2.4,p=(k*.137+t*t*6)%1,q=p*p*300,len=6+p*60*t;x.strokeStyle=`hsl(${180+k%5*35},100%,65%)`;x.lineWidth=1+p*3;x.beginPath();x.moveTo(240+Math.cos(a)*q,135+Math.sin(a)*q);x.lineTo(240+Math.cos(a)*(q+len),135+Math.sin(a)*(q+len));x.stroke()}
 $('wl').textContent=t<.7?`Joining ${SERVER}\n${n?`Players there: ${n}`:'You are the first one there'}`:'Get ready!';
 if(!moved&&t>.6){moved=true;enter(1)}w.style.opacity=t<.8?1:Math.max(0,(1-t)*5);
 if(t<1)requestAnimationFrame(step);else{w.hidden=true;warping=false}};requestAnimationFrame(step)}
-function board(){if(server)$('board').textContent=[SERVER,`You: ${got} crystals`,...[...others.values()].map((o,k)=>`Player ${k+1}: ${o.p}`)].join('\n')}
+function board(){if(server)$('board').textContent=[SERVER,`You: ${got} crystals`,...[...others.values()].map(o=>`${o.name||'Player'}: ${o.p}`)].join('\n')}
 window.__CV_APPLY_PROFILE=function(p){
   if(!p)return;
   try{
@@ -389,7 +438,7 @@ window.__CV_APPLY_PROFILE=function(p){
       if(typeof p.currentRunTimeSec==='number')save.t=p.currentRunTimeSec;
       count();
     }
-    if(p.username)$('on').textContent='Player: '+p.username;
+    if(p.username){cvUsername=String(p.username);if(!server)$('on').textContent='Player: '+cvUsername}
     store();
   }catch(_){}
 };

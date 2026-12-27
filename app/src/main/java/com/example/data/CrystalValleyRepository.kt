@@ -411,4 +411,94 @@ class CrystalValleyRepository(private val db: FirebaseFirestore) {
             Result.failure(e)
         }
     }
+
+    fun observeServerPresence(uid: String): Flow<List<ServerPresence>> = flow {
+        require(uid.isNotBlank()) { "User ID must not be blank." }
+        val path = "serverPresence"
+        emitAll(
+            db.collection("serverPresence")
+                .whereEqualTo("inServer", true)
+                .limit(30)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        ServerPresence::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    val toLog = fsErr ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun updateServerPresence(
+        username: String,
+        hero: Long,
+        x: Double,
+        y: Double,
+        z: Double,
+        face: Double,
+        vehicle: String,
+        colorIndex: Long,
+        crystals: Long,
+        inServer: Boolean
+    ): Result<Unit> {
+        var path = "serverPresence/unknown"
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("serverPresence").document(uid)
+            path = ref.path
+            val safeName = username.trim().takeIf { UsernameRules.validate(it) == null } ?: "Player"
+            val safeVehicle = if (vehicle == "bike" || vehicle == "car") vehicle else ""
+            val wrappedFace = kotlin.math.atan2(kotlin.math.sin(face), kotlin.math.cos(face))
+                .coerceIn(-100.0, 100.0)
+            ref.set(
+                mapOf(
+                    "uid" to uid,
+                    "username" to safeName,
+                    "hero" to hero.coerceIn(0L, 2L),
+                    "x" to x.coerceIn(-250.0, 250.0),
+                    "y" to y.coerceIn(-20.0, 120.0),
+                    "z" to z.coerceIn(-1500.0, 1500.0),
+                    "face" to wrappedFace,
+                    "vehicle" to safeVehicle,
+                    "colorIndex" to colorIndex.coerceIn(0L, 6L),
+                    "crystals" to crystals.coerceIn(0L, 10L),
+                    "inServer" to inServer,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun leaveServerPresence(): Result<Unit> {
+        var path = "serverPresence/unknown"
+        return try {
+            val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+            val ref = db.collection("serverPresence").document(uid)
+            path = ref.path
+            ref.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
 }

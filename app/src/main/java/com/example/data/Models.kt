@@ -59,6 +59,23 @@ data class PublicPlayer(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ServerPresence(
+    val uid: String = "",
+    val username: String = "",
+    val hero: Long = 0L,
+    val x: Double = 0.0,
+    val y: Double = 0.0,
+    val z: Double = 0.0,
+    val face: Double = 0.0,
+    val vehicle: String = "",
+    val colorIndex: Long = 0L,
+    val crystals: Long = 0L,
+    val inServer: Boolean = false,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
 sealed interface UsernameCheckState {
     data object Idle : UsernameCheckState
     data object Checking : UsernameCheckState

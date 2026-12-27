@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.CrystalAvatar
 import com.example.data.CrystalValleyRepository
 import com.example.data.PublicPlayer
+import com.example.data.ServerPresence
 import com.example.data.SyncStatus
 import com.example.data.UiState
 import com.example.data.UserProfile
@@ -59,6 +60,28 @@ class CrystalValleyViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading
+        )
+
+    val serverPeersState: StateFlow<List<ServerPresence>> = repository.observeServerPresence(uid)
+        .map { list ->
+            val nowMs = System.currentTimeMillis()
+            list.filter { peer ->
+                peer.uid != uid &&
+                    peer.inServer &&
+                    (peer.updatedAt == null || (nowMs - peer.updatedAt.toDate().time) < 30_000L)
+            }
+        }
+        .catch { error ->
+            val fsErr = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (fsErr == null && error is CancellationException) throw error
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
         )
 
     private val _usernameCheckState = MutableStateFlow<UsernameCheckState>(UsernameCheckState.Idle)
@@ -321,6 +344,47 @@ class CrystalValleyViewModel(
                 if (pendingRunTime == null) pendingRunTime = runT
                 _syncStatus.value = SyncStatus.PENDING_OFFLINE
             }
+        }
+    }
+
+    fun onGamePresenceUpdate(
+        username: String,
+        hero: Long,
+        x: Double,
+        y: Double,
+        z: Double,
+        face: Double,
+        vehicle: String,
+        colorIndex: Long,
+        crystals: Long,
+        inServer: Boolean
+    ) {
+        if (!inServer) {
+            onGameLeaveServer()
+            return
+        }
+        val activeName = username.takeIf { UsernameRules.validate(it) == null }
+            ?: cachedProfile?.username
+            ?: "Player"
+        viewModelScope.launch {
+            repository.updateServerPresence(
+                username = activeName,
+                hero = hero,
+                x = x,
+                y = y,
+                z = z,
+                face = face,
+                vehicle = vehicle,
+                colorIndex = colorIndex,
+                crystals = crystals,
+                inServer = true
+            )
+        }
+    }
+
+    fun onGameLeaveServer() {
+        viewModelScope.launch {
+            repository.leaveServerPresence()
         }
     }
 }

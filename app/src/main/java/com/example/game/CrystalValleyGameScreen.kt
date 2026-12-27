@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.auth.findActivity
+import com.example.data.ServerPresence
 import com.example.data.UserProfile
 import com.example.ui.components.CrystalGlowButton
 import com.example.ui.components.GlassCard
@@ -86,6 +88,19 @@ private class CrystalValleyJsBridge(
     private val onComplete: (runTimeSec: Long) -> Unit,
     private val onTick: (runTimeSec: Long, playDeltaSec: Long, indices: List<Long>) -> Unit,
     private val onLeaderboard: () -> Unit,
+    private val onPresence: (
+        username: String,
+        hero: Long,
+        x: Double,
+        y: Double,
+        z: Double,
+        face: Double,
+        vehicle: String,
+        colorIndex: Long,
+        crystals: Long,
+        inServer: Boolean
+    ) -> Unit,
+    private val onLeave: () -> Unit,
     private val onError: (String) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -139,6 +154,35 @@ private class CrystalValleyJsBridge(
     }
 
     @JavascriptInterface
+    fun onPresenceUpdate(json: String?) {
+        if (json.isNullOrBlank()) return
+        try {
+            val obj = JSONObject(json)
+            val username = obj.optString("username", "")
+            val hero = obj.optLong("hero", 0L)
+            val x = obj.optDouble("x", 0.0)
+            val y = obj.optDouble("y", 0.0)
+            val z = obj.optDouble("z", 0.0)
+            val face = obj.optDouble("f", 0.0)
+            val vehicle = obj.optString("v", "")
+            val colorIndex = obj.optLong("c", 0L)
+            val crystals = obj.optLong("p", 0L)
+            val inServer = obj.optInt("s", 0) == 1
+            if (!x.isFinite() || !y.isFinite() || !z.isFinite() || !face.isFinite()) return
+            mainHandler.post {
+                onPresence(username, hero, x, y, z, face, vehicle, colorIndex, crystals, inServer)
+            }
+        } catch (_: Exception) {
+            // Ignore malformed presence packets
+        }
+    }
+
+    @JavascriptInterface
+    fun onLeaveServer() {
+        mainHandler.post { onLeave() }
+    }
+
+    @JavascriptInterface
     fun onWebGlError(message: String?) {
         mainHandler.post {
             onError(
@@ -153,9 +197,12 @@ private class CrystalValleyJsBridge(
 @Composable
 fun CrystalValleyGameScreen(
     profile: UserProfile,
+    serverPeers: List<ServerPresence>,
     onCrystalCollected: (List<Long>, Long) -> Unit,
     onRunCompleted: (Long) -> Unit,
     onProgressTick: (Long, Long, List<Long>) -> Unit,
+    onPresenceUpdate: (String, Long, Double, Double, Double, Double, String, Long, Long, Boolean) -> Unit,
+    onLeaveServer: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onExitToHome: () -> Unit
 ) {
@@ -168,6 +215,7 @@ fun CrystalValleyGameScreen(
     var reloadNonce by remember { mutableIntStateOf(0) }
 
     fun flushAndExit() {
+        onLeaveServer()
         val wv = webViewHolder[0]
         if (wv == null) {
             onExitToHome()
@@ -203,6 +251,7 @@ fun CrystalValleyGameScreen(
             val wv = webViewHolder[0] ?: return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    onLeaveServer()
                     wv.evaluateJavascript("window.__CV_FLUSH && window.__CV_FLUSH(); window.__CV_PAUSE && window.__CV_PAUSE();", null)
                     wv.onPause()
                 }
@@ -216,7 +265,36 @@ fun CrystalValleyGameScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            onLeaveServer()
         }
+    }
+
+    val peersJson = remember(serverPeers) {
+        JSONArray().apply {
+            serverPeers.forEach { p ->
+                put(
+                    JSONObject().apply {
+                        put("peer", p.uid)
+                        put("username", p.username.ifBlank { "Player" })
+                        put("hero", p.hero)
+                        put("x", p.x)
+                        put("y", p.y)
+                        put("z", p.z)
+                        put("f", p.face)
+                        put("v", p.vehicle)
+                        put("c", p.colorIndex)
+                        put("p", p.crystals)
+                        put("s", if (p.inServer) 1 else 0)
+                    }
+                )
+            }
+        }.toString()
+    }
+
+    LaunchedEffect(peersJson) {
+        val wv = webViewHolder[0] ?: return@LaunchedEffect
+        val safe = JSONObject.quote(peersJson)
+        wv.evaluateJavascript("window.__CV_SET_PEERS && window.__CV_SET_PEERS(JSON.parse($safe));", null)
     }
 
     val payloadJson = remember(profile) {
@@ -261,8 +339,9 @@ fun CrystalValleyGameScreen(
                             CrystalValleyJsBridge(
                                 onReady = {
                                     val safe = JSONObject.quote(payloadJson)
+                                    val safePeers = JSONObject.quote(peersJson)
                                     evaluateJavascript(
-                                        "window.__CV_APPLY_PROFILE && window.__CV_APPLY_PROFILE(JSON.parse($safe));",
+                                        "window.__CV_APPLY_PROFILE && window.__CV_APPLY_PROFILE(JSON.parse($safe)); window.__CV_SET_PEERS && window.__CV_SET_PEERS(JSON.parse($safePeers));",
                                         null
                                     )
                                 },
@@ -270,6 +349,8 @@ fun CrystalValleyGameScreen(
                                 onComplete = onRunCompleted,
                                 onTick = onProgressTick,
                                 onLeaderboard = onOpenLeaderboard,
+                                onPresence = onPresenceUpdate,
+                                onLeave = onLeaveServer,
                                 onError = { msg -> webGlError = msg }
                             ),
                             "CrystalValleyBridge"

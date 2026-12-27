@@ -164,6 +164,26 @@
         "bestTimeSec",
         "updatedAt"
       ]
+    },
+    "ServerPresence": {
+      "title": "ServerPresence",
+      "description": "Zero-PII ephemeral presence document for real-time 3D multiplayer in Crystal Valley Server.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "username": { "type": "string", "description": "Display username shown above player avatar." },
+        "hero": { "type": "integer", "description": "Hero index (0=Neel, 1=Mira, 2=Tara)." },
+        "x": { "type": "number", "description": "World X coordinate." },
+        "y": { "type": "number", "description": "World Y coordinate." },
+        "z": { "type": "number", "description": "World Z coordinate." },
+        "face": { "type": "number", "description": "Facing yaw angle in radians." },
+        "vehicle": { "type": "string", "enum": ["", "bike", "car"], "description": "Active vehicle type." },
+        "colorIndex": { "type": "integer", "description": "Vehicle paint color index (0-6)." },
+        "crystals": { "type": "integer", "description": "Crystals collected in current run (0-10)." },
+        "inServer": { "type": "boolean", "description": "Whether player is actively inside Crystal Valley Server." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Heartbeat server timestamp." }
+      },
+      "required": ["uid", "username", "hero", "x", "y", "z", "face", "vehicle", "colorIndex", "crystals", "inServer", "updatedAt"]
     }
   },
   "firestore": {
@@ -178,6 +198,10 @@
     "/publicPlayers/{userId}": {
       "schema": { "$ref": "#/entities/PublicPlayer" },
       "description": "Zero-PII public leaderboard stats readable by authenticated players."
+    },
+    "/serverPresence/{userId}": {
+      "schema": { "$ref": "#/entities/ServerPresence" },
+      "description": "Zero-PII real-time multiplayer presence documents for Crystal Valley Server."
     }
   }
 }
