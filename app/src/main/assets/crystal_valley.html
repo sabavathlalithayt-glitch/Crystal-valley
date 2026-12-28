@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;--ink:#fff;--shade:#12343bcc;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-html,body{margin:0;height:100%;overflow:hidden;background:#12343b;touch-action:none;user-select:none;font:15px system-ui,sans-serif;color:var(--ink)}
-canvas{position:fixed;top:0;left:0;width:100%;height:100%;transform:none}
+html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden;background:#12343b;touch-action:none;user-select:none;font:15px system-ui,sans-serif;color:var(--ink)}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;transform:none;z-index:0;touch-action:none}
+.g,#k,#s,#m{z-index:6}
+button{pointer-events:auto;touch-action:manipulation}
 .g{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px}.g button{width:58px;height:64px;padding:0;font-size:22px;touch-action:none}
 #m{grid-template-columns:1fr 1fr;position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}
 .p{position:fixed;background:var(--shade);padding:8px 12px;border-radius:8px}
@@ -23,7 +25,7 @@ button:active{transform:translateY(2px);filter:brightness(1.15)}
 #win{position:fixed;inset:30% 20px auto;margin:auto;max-width:300px;text-align:center;padding:20px}#win[hidden]{display:none}
 :root{padding:0;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 :root.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--t:0px;--b:0px}
-body{position:relative;transform-origin:0 0}
+body{position:fixed;inset:0;transform-origin:0 0}
 .rot body{transform:rotate(90deg) translateY(-100%)}
 #s{left:calc(8px + var(--l));top:calc(8px + var(--t));font-size:12px;line-height:1.35}
 #sun{width:100px}
@@ -136,7 +138,7 @@ function H(x,z){let h=mix(roadY(z),base(x,z),T.MathUtils.smoothstep(Math.abs(x-r
 for(const s of stops)h=mix(s.y,h,T.MathUtils.smoothstep(Math.hypot(x-s.x,z-s.z),14,20));return mix(h,CY,cityW(z)*(1-T.MathUtils.smoothstep(Math.abs(x),95,130)))}
 let R;
 try {
-  R = new T.WebGLRenderer({antialias:true});
+  R = new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 } catch(err) {
   _cvReportError('WebGL could not initialize on this device.');
   throw err;
@@ -145,17 +147,17 @@ R.domElement.addEventListener('webglcontextlost', function(e){
   e.preventDefault();
   _cvReportError('WebGL graphics context was lost. Tap Retry to resume.');
 });
-const TARGET_SHORT_PX=1082,MAX_HD_PIXELS=2700000;
-const calcTopRatio=(w,h)=>{const s=Math.max(1,Math.min(w,h)),need=TARGET_SHORT_PX/s;let r=T.MathUtils.clamp(Math.max(devicePixelRatio||1,need),1,3);if(w*r*h*r>MAX_HD_PIXELS)r=Math.max(1,Math.sqrt(MAX_HD_PIXELS/Math.max(1,w*h)));return r};
+const TARGET_SHORT_PX=960,MAX_HD_PIXELS=1650000;
+const calcTopRatio=(w,h)=>{const s=Math.max(1,Math.min(w,h)),need=TARGET_SHORT_PX/s;let r=T.MathUtils.clamp(Math.max(Math.min(devicePixelRatio||1,2.0),Math.min(need,2.0)),1,2.2);if(w*r*h*r>MAX_HD_PIXELS)r=Math.max(1,Math.sqrt(MAX_HD_PIXELS/Math.max(1,w*h)));return r};
 let rot=false,viewW=innerWidth,viewH=innerHeight,rtA=null,rtB=null,rtD=null;
 let top_=calcTopRatio(viewW,viewH),ratio=top_,frames=0,since=performance.now();
 R.setPixelRatio(ratio);document.body.prepend(R.domElement);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.2,1500);
-const resizeRT=()=>{const w=Math.max(2,Math.floor(viewW*ratio)),h=Math.max(2,Math.floor(viewH*ratio));if(rtA){rtA.setSize(w,h);rtB.setSize(Math.max(2,w>>1),Math.max(2,h>>1));rtD.setSize(Math.max(2,w>>1),Math.max(2,h>>1))}};
-const resize=()=>{rot=!_cvBridge&&innerHeight>innerWidth&&matchMedia('(pointer:coarse)').matches;const w=rot?innerHeight:innerWidth,h=rot?innerWidth:innerHeight;viewW=w;viewH=h;
+const resizeRT=()=>{const w=Math.max(2,Math.floor(viewW*ratio)),h=Math.max(2,Math.floor(viewH*ratio));if(rtA){rtA.setSize(w,h);rtB.setSize(Math.max(2,w>>2),Math.max(2,h>>2));rtD.setSize(Math.max(2,w>>2),Math.max(2,h>>2))}};
+const resize=()=>{window.scrollTo(0,0);rot=!_cvBridge&&innerHeight>innerWidth&&matchMedia('(pointer:coarse)').matches;const w=rot?innerHeight:innerWidth,h=rot?innerWidth:innerHeight;if(w<10||h<10)return;viewW=w;viewH=h;
 top_=calcTopRatio(w,h);ratio=top_;
-document.documentElement.classList.toggle('rot',rot);document.body.style.width=rot?w+'px':'';document.body.style.height=rot?h+'px':'';
-R.setPixelRatio(ratio);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=60;cam.updateProjectionMatrix();resizeRT()};onresize=resize;resize();
+document.documentElement.classList.toggle('rot',rot);document.body.style.width=rot?w+'px':'100%';document.body.style.height=rot?h+'px':'100%';
+R.setPixelRatio(ratio);R.setSize(w,h,false);cam.aspect=w/h;cam.fov=60;cam.updateProjectionMatrix();resizeRT()};onresize=resize;window.__CV_RESIZE=resize;resize();
 const U={time:{value:0},sun:{value:V(0,1,0)},cityZ:{value:CZ},hq:{value:0}};
 const common=`uniform float time;uniform vec3 sun;uniform float cityZ;uniform float hq;
 float hash(vec3 p);float vn(vec3 p);float cloudShade(vec3 p);
@@ -265,8 +267,8 @@ vec3 sunT=exp(-(beta+.02)*os);
 vec3 ray=beta*.75*(1.+mu*mu),mie=vec3(.02*.64/pow(1.64-1.6*mu,1.5));
 vec3 c=sunT*(ray+mie)/(beta+.02)*(1.-exp(-(beta+.02)*om))*1.3;
 c+=sunT*smoothstep(.9994,.9997,mu)*20.;
-if(r.y>.03){float t=120./r.y,dt=80./r.y/8.,T_=1.;vec3 acc=vec3(0);
-for(int i=0;i<8;i++){vec3 p=r*(t+dt*(float(i)+hash(r*500.)));float s=dens(p);
+if(r.y>.03){float t=120./r.y,dt=80./r.y/5.,T_=1.;vec3 acc=vec3(0);
+for(int i=0;i<5;i++){vec3 p=r*(t+dt*(float(i)+hash(r*500.)));float s=dens(p);
 if(s>.01){float ls=exp(-dens(p+sun*20.)*2.5),a=1.-exp(-s*dt*.04);
 vec3 lc=sunT*ls*(1.+pow(max(mu,0.),6.))+vec3(.3,.38,.5)*clamp(sun.y*3.,.2,1.);
 acc+=T_*a*lc;T_*=1.-a;if(T_<.05)break;}}
@@ -678,7 +680,7 @@ function get(i){if(pending)return;if(vehicle)ride(vehicle);const[n,t,c,sc,max]=m
 function use(){if(!near)return;if(near.name=='Tea shop'){energy=100;say('Hot tea! Your energy is full.');return}
 if(vehicle)ride(vehicle);resting=near;face=near.rot;me.x=near.x+Math.sin(face)*3;me.z=near.z+Math.cos(face)*3;say('Resting. Walk away when you are ready.')}
 $('st').onclick=start;$('bk').onclick=()=>ride('bike');$('cr').onclick=()=>ride('car');
-for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=0}
+for(const b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{e.stopPropagation();try{b.setPointerCapture(e.pointerId)}catch(_){}keys[b.dataset.k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=0}
 let shop=null;function menu(t){if(t===shop)return;shop=t;$('m').replaceChildren(...(t?models.map((q,i)=>{const b=document.createElement('button');b.textContent=q[0];b.onclick=()=>get(i);return b}):[]))}
 // multiplayer
 let room=null,sent=0,cvPeersList=[],cvUsername='Player',cvLastSig='',cvLastHeartbeat=0;const others=new Map();
@@ -863,13 +865,18 @@ for(const hb of[$('hornBtn'),$('hornBtnW'),$('wheelHorn')]){
 $('act').onclick=use;
 const me=V(roadX(0),0,0);
 const spawnFaceShowroom=()=>Math.atan2(stops[0].x-me.x,stops[0].z-me.z);
-const keys={},pads={};let face=spawnFaceShowroom(),yaw=face+Math.PI,pitch=.22,phase=0,got=0;
+const keys={},pads={};let face=spawnFaceShowroom(),yaw=face+Math.PI,lookYawOff=0,camDragIdle=0,pitch=.22,phase=0,got=0;
 onkeydown=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=1;if(!e.repeat&&e.code=='KeyB')ride('bike');if(!e.repeat&&e.code=='KeyF')start();if(!e.repeat&&e.code=='KeyE')use();if(!e.repeat&&e.code=='KeyV')cycleView();if(!e.repeat&&e.code=='KeyH')playHorn(true)};onkeyup=e=>{if(document.activeElement===$('chatIn'))return;keys[e.code]=0;if(e.code=='KeyH')playHorn(false)};
 const el=R.domElement;
 const local=e=>rot?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
-el.onpointerdown=e=>{const[x,y]=local(e);el.setPointerCapture(e.pointerId);pads[e.pointerId]={move:e.pointerType!='mouse'&&x<(rot?innerHeight:innerWidth)/2,x,y,dx:0,dy:0}};
-el.onpointermove=e=>{const q=pads[e.pointerId];if(!q)return;const[x,y]=local(e);if(q.move){q.dx=(x-q.x)/50;q.dy=(y-q.y)/50}else{yaw-=(x-q.x)*.006;pitch=T.MathUtils.clamp(pitch+(y-q.y)*.004,-.15,1);q.x=x;q.y=y}};
-el.onpointerup=el.onpointercancel=e=>delete pads[e.pointerId];
+const startLook=e=>{const[x,y]=local(e);try{el.setPointerCapture(e.pointerId)}catch(_){}pads[e.pointerId]={x,y};camDragIdle=0};
+const moveLook=e=>{const q=pads[e.pointerId];if(!q)return;const[x,y]=local(e);const dx=x-q.x,dy=y-q.y;if(vehicle){lookYawOff-=dx*.0065}else{yaw-=dx*.0065}pitch=T.MathUtils.clamp(pitch+dy*.0045,-.28,1.05);q.x=x;q.y=y;camDragIdle=0};
+const endLook=e=>{delete pads[e.pointerId]};
+el.addEventListener('pointerdown',startLook);
+el.addEventListener('pointermove',moveLook);
+el.addEventListener('pointerup',endLook);
+el.addEventListener('pointercancel',endLook);
+el.addEventListener('lostpointercapture',endLook);
 let last=performance.now();
 let saved=0,save={f:[],t:0,best:0};const KEY='crystal-valley';
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -977,19 +984,22 @@ window.__CV_FLUSH=function(){
 window.__CV_PAUSE=function(){cvPaused=true;if(vol)vol.gain.value=0};
 window.__CV_RESUME=function(){cvPaused=false;last=performance.now();cvLastTick=performance.now()};
 try{if(_cvBridge&&_cvBridge.onGameReady)_cvBridge.onGameReady()}catch(_){}
-R.setAnimationLoop(now=>{if(cvPaused){last=now;return}const dt=Math.min((now-last)/1000,.07);last=now;cvPlayAccum+=dt;if(now-cvLastTick>30000){cvLastTick=now;window.__CV_FLUSH()}frames++;if(now-since>2500){const fps=frames*1000/(now-since),minR=Math.min(top_,1.5),next=fps<22?Math.max(minR,ratio-.15):fps>46?Math.min(top_,ratio+.15):ratio;frames=0;since=now;if(Math.abs(next-ratio)>.01){ratio=next;R.setPixelRatio(ratio);R.setSize(viewW,viewH,false);resizeRT()}}U.time.value+=dt;
+R.setAnimationLoop(now=>{if(cvPaused){last=now;return}const dt=Math.min((now-last)/1000,.07);last=now;cvPlayAccum+=dt;if(now-cvLastTick>30000){cvLastTick=now;window.__CV_FLUSH()}frames++;if(now-since>1800){const fps=frames*1000/(now-since),next=fps<28?Math.max(1.0,ratio-.18):fps>50?Math.min(top_,ratio+.12):ratio;frames=0;since=now;if(Math.abs(next-ratio)>.01){ratio=next;R.setPixelRatio(ratio);R.setSize(viewW,viewH,false);resizeRT()}}U.time.value+=dt;
 if($('auto').checked)$('sun').value=38+36*Math.sin(U.time.value*.05);
 const a=document.getElementById('sun').value*.01745;U.sun.value.set(Math.cos(a)*.6,Math.sin(a),Math.cos(a)*.8);
 if(wheelPid===null&&Math.abs(wheelAngle)>.5){wheelAngle*=Math.pow(.02,dt);wheelSteer=Math.abs(wheelAngle)<1?0:wheelAngle/95;$('wheelSvg').style.transform=`rotate(${wheelAngle.toFixed(1)}deg)`}
-let mx=(keys.KeyD|0)-(keys.KeyA|0)+wheelSteer,mz=(keys.KeyS|0)-(keys.KeyW|0);for(const q of Object.values(pads))if(q.move){mx+=q.dx;mz+=q.dy}
+let mx=(keys.KeyD|0)-(keys.KeyA|0)+wheelSteer,mz=(keys.KeyS|0)-(keys.KeyW|0);
 mx=T.MathUtils.clamp(mx,-1,1);mz=T.MathUtils.clamp(mz,-1,1);let m=Math.min(Math.hypot(mx,mz),1),dir=null,step=0;
+const isDraggingCam=Object.keys(pads).length>0;if(!isDraggingCam)camDragIdle+=dt;else camDragIdle=0;
 if(pending){const g=rides[pending].g,a=g.rotation.y,o=pending=='car'?1.6:.9,dx=g.position.x+Math.cos(a)*o-me.x,dz=g.position.z-Math.sin(a)*o-me.z,d=Math.hypot(dx,dz);
-if(d>.2&&!climb){dir=V(dx/d,0,dz/d);step=Math.min(d,3.5*dt);face=Math.atan2(dx,dz);m=1}else{m=0;face=a;climb+=dt/.9;if(climb>=1){vehicle=pending;pending=null;me.copy(g.position);$('st').hidden=false;labels()}}}
+if(d>.2&&!climb){dir=V(dx/d,0,dz/d);step=Math.min(d,3.5*dt);face=Math.atan2(dx,dz);m=1}else{m=0;face=a;climb+=dt/.9;if(climb>=1){vehicle=pending;pending=null;me.copy(g.position);lookYawOff=0;$('st').hidden=false;labels()}}}
 else if(vehicle){const car=vehicle=='car',max=speeds[vehicle],brake=keys.Space,gas=mz<-.3&&!brake;
 if(gas&&!engine)say('Tap Start engine first.');
 if(!air){if(gas&&engine){const accel=(car?7.2:5.8)*(1-.42*Math.min(Math.abs(spd)/Math.max(1,max),1));spd=Math.min(max,spd+accel*dt)}else if(mz>.3&&engine&&spd<.5)spd=Math.max(-5,spd-4.5*dt);
 else spd-=Math.sign(spd)*Math.min(Math.abs(spd),(brake?26:2.4+Math.abs(spd)*.08)*dt)}
-steer+=(mx-steer)*Math.min(1,dt*5);const turnRate=(car?1.2:1.45)*(1-.45*Math.min(Math.abs(spd)/26,1));if(!air)face-=steer*turnRate*T.MathUtils.clamp(spd/6,-1,1)*dt;yaw=face+Math.PI;
+steer+=(mx-steer)*Math.min(1,dt*5);const turnRate=(car?1.2:1.45)*(1-.45*Math.min(Math.abs(spd)/26,1));if(!air)face-=steer*turnRate*T.MathUtils.clamp(spd/6,-1,1)*dt;
+if(!isDraggingCam&&camDragIdle>2.2&&Math.abs(spd)>2)lookYawOff*=Math.pow(.25,dt);
+yaw=face+Math.PI+lookYawOff;
 roll+=(steer*Math.min(Math.abs(spd)/14,1)*(car?-.05:.4)-roll)*Math.min(1,dt*5);m=0;step=spd*dt;if(Math.abs(spd)>.05)dir=V(Math.sin(face),0,Math.cos(face))}
 else if(m>.1){dir=V(mx,0,mz).normalize().applyAxisAngle(V(0,1,0),yaw);step=(keys.ShiftLeft?11:6)*(energy>10?1:.5)*m*dt;face=Math.atan2(dir.x,dir.z)}
 if(dir){resting=null;if(!vehicle)energy=Math.max(0,energy-Math.abs(step)*.12);
@@ -1098,8 +1108,8 @@ col=clamp(col+(col-bl)*.38,0.,1.35);
 if(rush>.001){float e=rush*smoothstep(.36,.82,length(c));vec3 s=col;for(int i=1;i<6;i++)s+=texture2D(t,v-c*e*float(i)/5.).rgb;col=s/6.;}
 col+=texture2D(g,v).rgb*.18+texture2D(h,v).rgb*.12;
 if(ray>.001){vec3 s=vec3(0);float fall=1.,j=fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);
-for(int i=0;i<28;i++){vec2 p=v+(sunP-v)*(float(i)+j)/28.;s+=texture2D(h,p).rgb*smoothstep(.26,0.,length((p-sunP)*vec2(asp,1.)))*fall;fall*=.96;}
-col+=s*vec3(1.,.82,.55)*ray*.055;}
+for(int i=0;i<14;i++){vec2 p=v+(sunP-v)*(float(i)+j)/14.;s+=texture2D(h,p).rgb*smoothstep(.26,0.,length((p-sunP)*vec2(asp,1.)))*fall;fall*=.94;}
+col+=s*vec3(1.,.82,.55)*ray*.095;}
 float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.16);
 col=mix(col,col*col*(3.-2.*col),.26);
 col*=mix(vec3(.96,.99,1.04),vec3(1.03,1.,.96),smoothstep(.18,.78,l));
@@ -1107,8 +1117,8 @@ col*=1.-.22*smoothstep(.45,.9,length(c));
 gl_FragColor=vec4(clamp(col,0.,1.),1.);}`,{t:{value:null},g:{value:null},h:{value:null},d:{value:new T.Vector2()},sunP:{value:new T.Vector2()},ray:{value:0},rush:{value:0},asp:{value:1}});
 const fxQuad=new T.Mesh(new T.PlaneGeometry(2,2),comp);fxScene.add(fxQuad);
 rtA=new T.WebGLRenderTarget(Math.max(2,Math.floor(viewW*ratio)),Math.max(2,Math.floor(viewH*ratio)),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
-rtB=new T.WebGLRenderTarget(Math.max(2,rtA.width>>1),Math.max(2,rtA.height>>1),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
-rtD=new T.WebGLRenderTarget(Math.max(2,rtA.width>>1),Math.max(2,rtA.height>>1),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+rtB=new T.WebGLRenderTarget(Math.max(2,rtA.width>>2),Math.max(2,rtA.height>>2),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+rtD=new T.WebGLRenderTarget(Math.max(2,rtA.width>>2),Math.max(2,rtA.height>>2),{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
 const viewNames=['3rd','1st','2nd'];
 let camView=((save.camView|0)%3+3)%3;
 function setCamView(v,announce){

@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -376,6 +377,9 @@ fun CrystalValleyGameScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
                         setBackgroundColor(AndroidColor.parseColor("#071B24"))
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        overScrollMode = View.OVER_SCROLL_NEVER
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
@@ -384,7 +388,14 @@ fun CrystalValleyGameScreen(
                             cacheMode = WebSettings.LOAD_DEFAULT
                             allowFileAccess = true
                             useWideViewPort = true
-                            loadWithOverviewMode = false
+                            loadWithOverviewMode = true
+                        }
+                        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                            scrollTo(0, 0)
+                            post {
+                                scrollTo(0, 0)
+                                evaluateJavascript("window.__CV_RESIZE && window.__CV_RESIZE();", null)
+                            }
                         }
                         addJavascriptInterface(
                             CrystalValleyJsBridge(
