@@ -265,7 +265,7 @@ service cloud.firestore {
              data.hero is int && data.hero >= 0 && data.hero <= 2 &&
              data.x is number && data.x >= -250 && data.x <= 250 &&
              data.y is number && data.y >= -20 && data.y <= 120 &&
-             data.z is number && data.z >= -1500 && data.z <= 1500 &&
+             data.z is number && data.z >= -100000 && data.z <= 100000 &&
              data.face is number && data.face >= -100 && data.face <= 100 &&
              data.vehicle is string && data.vehicle in ['', 'bike', 'car'] &&
              data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 7 &&
@@ -285,6 +285,28 @@ service cloud.firestore {
       allow delete: if isSignedIn() &&
                        isValidId(userId) &&
                        request.auth.uid == userId;
+    }
+
+    // -------------------------------------------------------------------------
+    // /serverChat/{messageId} — Zero-PII live multiplayer chat messages
+    // -------------------------------------------------------------------------
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['uid', 'username', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'username', 'text', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             isValidUsername(data.username) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 160 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /serverChat/{messageId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidChatMessage(incoming());
+
+      allow update, delete: if false;
     }
   }
 }

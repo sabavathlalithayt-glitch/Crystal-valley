@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Person
@@ -75,7 +76,8 @@ import com.example.ui.theme.Turquoise
 fun HomeScreen(
     profile: UserProfile,
     syncStatus: SyncStatus,
-    onPlayClick: () -> Unit,
+    onPlaySinglePlayer: () -> Unit,
+    onPlayMultiplayer: () -> Unit,
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onLeaderboardClick: () -> Unit,
@@ -189,24 +191,60 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(26.dp))
 
-                // Primary PLAY NOW CTA
-                CrystalGlowButton(
-                    text = "PLAY NOW",
-                    onClick = onPlayClick,
-                    height = 66.dp,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = OnCyan,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    },
+                // Minecraft-style Single Player & Multiplayer CTAs
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 320.dp)
-                        .testTag("play_now_button")
-                )
+                        .widthIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CrystalGlowButton(
+                        text = "SINGLE PLAYER",
+                        onClick = onPlaySinglePlayer,
+                        height = 60.dp,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = OnCyan,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("single_player_button")
+                    )
+
+                    Surface(
+                        onClick = onPlayMultiplayer,
+                        shape = RoundedCornerShape(16.dp),
+                        color = DarkCyan.copy(alpha = 0.92f),
+                        border = BorderStroke(1.5.dp, CrystalCyan),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .testTag("multiplayer_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Groups,
+                                contentDescription = null,
+                                tint = CrystalCyan,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "MULTIPLAYER",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = FrostWhite
+                            )
+                        }
+                    }
+                }
 
                 if (profile.collectedIndices.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
@@ -287,7 +325,7 @@ fun HomeScreen(
                     HomeMenuRow(
                         icon = Icons.Rounded.Settings,
                         title = "Settings",
-                        subtitle = "Audio, default hero & auto day cycle",
+                        subtitle = "Controls, steering wheel, audio & default hero",
                         onClick = onSettingsClick,
                         testTag = "menu_settings_button"
                     )

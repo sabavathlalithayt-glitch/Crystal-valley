@@ -184,6 +184,18 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Heartbeat server timestamp." }
       },
       "required": ["uid", "username", "hero", "x", "y", "z", "face", "vehicle", "colorIndex", "crystals", "inServer", "updatedAt"]
+    },
+    "ServerChatMessage": {
+      "title": "ServerChatMessage",
+      "description": "Zero-PII live multiplayer chat message inside Crystal Valley Server.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Sender Firebase Auth UID." },
+        "username": { "type": "string", "description": "Sender display username." },
+        "text": { "type": "string", "description": "Chat message text (1-160 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Message server timestamp." }
+      },
+      "required": ["uid", "username", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -202,6 +214,10 @@
     "/serverPresence/{userId}": {
       "schema": { "$ref": "#/entities/ServerPresence" },
       "description": "Zero-PII real-time multiplayer presence documents for Crystal Valley Server."
+    },
+    "/serverChat/{messageId}": {
+      "schema": { "$ref": "#/entities/ServerChatMessage" },
+      "description": "Zero-PII immutable chat messages for Crystal Valley Server."
     }
   }
 }

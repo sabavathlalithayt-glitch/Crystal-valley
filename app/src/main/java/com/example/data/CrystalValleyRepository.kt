@@ -468,7 +468,7 @@ class CrystalValleyRepository(private val db: FirebaseFirestore) {
                     "hero" to hero.coerceIn(0L, 2L),
                     "x" to x.coerceIn(-250.0, 250.0),
                     "y" to y.coerceIn(-20.0, 120.0),
-                    "z" to z.coerceIn(-1500.0, 1500.0),
+                    "z" to z.coerceIn(-100000.0, 100000.0),
                     "face" to wrappedFace,
                     "vehicle" to safeVehicle,
                     "colorIndex" to colorIndex.coerceIn(0L, 7L),
@@ -498,6 +498,62 @@ class CrystalValleyRepository(private val db: FirebaseFirestore) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    fun observeServerChat(uid: String): Flow<List<ChatMessage>> = flow {
+        require(uid.isNotBlank()) { "User ID must not be blank." }
+        val path = "serverChat"
+        emitAll(
+            db.collection("serverChat")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(30)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(
+                            ChatMessage::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )?.copy(id = doc.id)
+                    }.reversed()
+                }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    val toLog = fsErr ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                }
+        )
+    }
+
+    suspend fun sendServerChat(username: String, rawText: String): Result<Unit> {
+        val text = rawText.trim().take(160)
+        if (text.isEmpty()) return Result.success(Unit)
+        var path = "serverChat/new"
+        return try {
+            val uid = requireUserId()
+            val safeName = username.trim().takeIf { UsernameRules.validate(it) == null } ?: "Player"
+            val docRef = db.collection("serverChat").document()
+            path = docRef.path
+            docRef.set(
+                mapOf(
+                    "uid" to uid,
+                    "username" to safeName,
+                    "text" to text,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }

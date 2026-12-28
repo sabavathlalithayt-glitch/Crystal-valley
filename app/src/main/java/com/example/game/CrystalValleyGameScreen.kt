@@ -65,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.auth.findActivity
+import com.example.data.ChatMessage
 import com.example.data.ServerPresence
 import com.example.data.UserProfile
 import com.example.ui.components.CrystalGlowButton
@@ -101,6 +102,8 @@ private class CrystalValleyJsBridge(
         inServer: Boolean
     ) -> Unit,
     private val onLeave: () -> Unit,
+    private val onSendChat: (String) -> Unit,
+    private val onControlMode: (String) -> Unit,
     private val onError: (String) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -183,6 +186,20 @@ private class CrystalValleyJsBridge(
     }
 
     @JavascriptInterface
+    fun onSendChatMessage(text: String?) {
+        val cleaned = text?.trim()?.take(160).orEmpty()
+        if (cleaned.isNotEmpty()) {
+            mainHandler.post { onSendChat(cleaned) }
+        }
+    }
+
+    @JavascriptInterface
+    fun onControlModeChanged(mode: String?) {
+        val safe = if (mode == "steering") "steering" else "buttons"
+        mainHandler.post { onControlMode(safe) }
+    }
+
+    @JavascriptInterface
     fun onWebGlError(message: String?) {
         mainHandler.post {
             onError(
@@ -198,6 +215,11 @@ private class CrystalValleyJsBridge(
 fun CrystalValleyGameScreen(
     profile: UserProfile,
     serverPeers: List<ServerPresence>,
+    chatMessages: List<ChatMessage>,
+    startMultiplayer: Boolean,
+    controlMode: String,
+    onControlModeChanged: (String) -> Unit,
+    onSendChatMessage: (String) -> Unit,
     onCrystalCollected: (List<Long>, Long) -> Unit,
     onRunCompleted: (Long) -> Unit,
     onProgressTick: (Long, Long, List<Long>) -> Unit,
@@ -297,12 +319,41 @@ fun CrystalValleyGameScreen(
         wv.evaluateJavascript("window.__CV_SET_PEERS && window.__CV_SET_PEERS(JSON.parse($safe));", null)
     }
 
-    val payloadJson = remember(profile) {
+    val chatJson = remember(chatMessages) {
+        JSONArray().apply {
+            chatMessages.forEach { m ->
+                put(
+                    JSONObject().apply {
+                        put("id", m.id)
+                        put("uid", m.uid)
+                        put("username", m.username.ifBlank { "Player" })
+                        put("text", m.text)
+                        put("ts", m.createdAt?.toDate()?.time ?: 0L)
+                    }
+                )
+            }
+        }.toString()
+    }
+
+    LaunchedEffect(chatJson) {
+        val wv = webViewHolder[0] ?: return@LaunchedEffect
+        val safe = JSONObject.quote(chatJson)
+        wv.evaluateJavascript("window.__CV_SET_CHAT && window.__CV_SET_CHAT(JSON.parse($safe));", null)
+    }
+
+    LaunchedEffect(controlMode) {
+        val wv = webViewHolder[0] ?: return@LaunchedEffect
+        val safe = JSONObject.quote(controlMode)
+        wv.evaluateJavascript("window.__CV_SET_CONTROL_MODE && window.__CV_SET_CONTROL_MODE($safe);", null)
+    }
+
+    val payloadJson = remember(profile, controlMode) {
         JSONObject().apply {
             put("username", profile.username)
             put("preferredHero", profile.preferredHero.coerceIn(0, 2))
             put("soundEnabled", profile.soundEnabled)
             put("autoDayEnabled", profile.autoDayEnabled)
+            put("controlMode", controlMode)
             put("bestTimeSec", profile.bestTimeSec)
             put("currentRunTimeSec", profile.currentRunTimeSec)
             put("collectedIndices", JSONArray(profile.collectedIndices))
@@ -340,8 +391,10 @@ fun CrystalValleyGameScreen(
                                 onReady = {
                                     val safe = JSONObject.quote(payloadJson)
                                     val safePeers = JSONObject.quote(peersJson)
+                                    val safeChat = JSONObject.quote(chatJson)
+                                    val startMode = if (startMultiplayer) "'multi'" else "'single'"
                                     evaluateJavascript(
-                                        "window.__CV_APPLY_PROFILE && window.__CV_APPLY_PROFILE(JSON.parse($safe)); window.__CV_SET_PEERS && window.__CV_SET_PEERS(JSON.parse($safePeers));",
+                                        "window.__CV_APPLY_PROFILE && window.__CV_APPLY_PROFILE(JSON.parse($safe)); window.__CV_SET_PEERS && window.__CV_SET_PEERS(JSON.parse($safePeers)); window.__CV_SET_CHAT && window.__CV_SET_CHAT(JSON.parse($safeChat)); window.__CV_START_MODE && window.__CV_START_MODE($startMode);",
                                         null
                                     )
                                 },
@@ -351,6 +404,8 @@ fun CrystalValleyGameScreen(
                                 onLeaderboard = onOpenLeaderboard,
                                 onPresence = onPresenceUpdate,
                                 onLeave = onLeaveServer,
+                                onSendChat = onSendChatMessage,
+                                onControlMode = onControlModeChanged,
                                 onError = { msg -> webGlError = msg }
                             ),
                             "CrystalValleyBridge"

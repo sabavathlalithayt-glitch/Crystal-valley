@@ -76,6 +76,16 @@ data class ServerPresence(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ChatMessage(
+    val id: String = "",
+    val uid: String = "",
+    val username: String = "",
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
 sealed interface UsernameCheckState {
     data object Idle : UsernameCheckState
     data object Checking : UsernameCheckState

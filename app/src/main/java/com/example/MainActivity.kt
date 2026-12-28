@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.performSignOut
+import com.example.data.ControlPrefs
 import com.example.data.CrystalValleyRepository
 import com.example.data.UiState
 import com.example.game.CrystalValleyGameScreen
@@ -148,6 +149,8 @@ private fun AuthenticatedCrystalValley(
     val formError by vm.formError.collectAsStateWithLifecycle()
 
     var isPlaying by remember { mutableStateOf(false) }
+    var launchMultiplayer by remember { mutableStateOf(false) }
+    var controlMode by remember(context) { mutableStateOf(ControlPrefs.getControlMode(context)) }
     var showProfile by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showLeaderboard by remember { mutableStateOf(false) }
@@ -259,10 +262,19 @@ private fun AuthenticatedCrystalValley(
                 "playing" -> {
                     val profile = (profileState as? UiState.Success)?.data
                     val serverPeers by vm.serverPeersState.collectAsStateWithLifecycle()
+                    val serverChat by vm.serverChatState.collectAsStateWithLifecycle()
                     if (profile != null) {
                         CrystalValleyGameScreen(
                             profile = profile,
                             serverPeers = serverPeers,
+                            chatMessages = serverChat,
+                            startMultiplayer = launchMultiplayer,
+                            controlMode = controlMode,
+                            onControlModeChanged = { newMode ->
+                                ControlPrefs.setControlMode(context, newMode)
+                                controlMode = ControlPrefs.getControlMode(context)
+                            },
+                            onSendChatMessage = { msg -> vm.sendChatMessage(msg) },
                             onCrystalCollected = { indices, runTime ->
                                 vm.onGameCrystalCollected(indices, runTime)
                             },
@@ -292,7 +304,14 @@ private fun AuthenticatedCrystalValley(
                         HomeScreen(
                             profile = profile,
                             syncStatus = syncStatus,
-                            onPlayClick = { isPlaying = true },
+                            onPlaySinglePlayer = {
+                                launchMultiplayer = false
+                                isPlaying = true
+                            },
+                            onPlayMultiplayer = {
+                                launchMultiplayer = true
+                                isPlaying = true
+                            },
                             onProfileClick = {
                                 vm.resetUsernameCheck()
                                 showProfile = true
@@ -332,7 +351,10 @@ private fun AuthenticatedCrystalValley(
         SettingsDialog(
             profile = loadedProfile,
             syncStatus = syncStatus,
-            onSave = { hero, sound, autoDay ->
+            initialControlMode = controlMode,
+            onSave = { hero, sound, autoDay, newControlMode ->
+                ControlPrefs.setControlMode(context, newControlMode)
+                controlMode = ControlPrefs.getControlMode(context)
                 vm.updateSettings(hero, sound, autoDay)
             },
             onShowPrivacy = onShowPrivacy,

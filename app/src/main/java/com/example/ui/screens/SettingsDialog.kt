@@ -17,7 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.ControlPrefs
 import com.example.data.CrystalAvatar
 import com.example.data.SyncStatus
 import com.example.data.UserProfile
@@ -62,7 +65,8 @@ import com.example.ui.theme.SubtleBorder
 fun SettingsDialog(
     profile: UserProfile,
     syncStatus: SyncStatus,
-    onSave: (preferredHero: Int, soundEnabled: Boolean, autoDayEnabled: Boolean) -> Unit,
+    initialControlMode: String,
+    onSave: (preferredHero: Int, soundEnabled: Boolean, autoDayEnabled: Boolean, controlMode: String) -> Unit,
     onShowPrivacy: () -> Unit,
     onShowTerms: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -71,6 +75,7 @@ fun SettingsDialog(
     var heroIndex by remember(profile.preferredHero) { mutableIntStateOf(profile.preferredHero.coerceIn(0, 2)) }
     var soundEnabled by remember(profile.soundEnabled) { mutableStateOf(profile.soundEnabled) }
     var autoDayEnabled by remember(profile.autoDayEnabled) { mutableStateOf(profile.autoDayEnabled) }
+    var controlMode by remember(initialControlMode) { mutableStateOf(initialControlMode) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -200,11 +205,71 @@ fun SettingsDialog(
                     }
                 }
 
+                Spacer(Modifier.height(16.dp))
+                Text("Driving Controls", style = MaterialTheme.typography.titleMedium, color = FrostWhite)
+                Text(
+                    "Choose Normal Buttons or Round Steering Wheel (with Horn)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MistText
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = controlMode == ControlPrefs.MODE_BUTTONS,
+                        onClick = { controlMode = ControlPrefs.MODE_BUTTONS },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.SportsEsports,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = { Text("Buttons") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CrystalCyan,
+                            selectedLabelColor = OnCyan,
+                            selectedLeadingIconColor = OnCyan,
+                            containerColor = DarkCyan,
+                            labelColor = FrostWhite,
+                            iconColor = CrystalCyan
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_control_buttons")
+                    )
+                    FilterChip(
+                        selected = controlMode == ControlPrefs.MODE_STEERING,
+                        onClick = { controlMode = ControlPrefs.MODE_STEERING },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Album,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = { Text("Steering Wheel") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CrystalCyan,
+                            selectedLabelColor = OnCyan,
+                            selectedLeadingIconColor = OnCyan,
+                            containerColor = DarkCyan,
+                            labelColor = FrostWhite,
+                            iconColor = CrystalCyan
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_control_steering")
+                    )
+                }
+
                 Spacer(Modifier.height(18.dp))
                 CrystalGlowButton(
                     text = "Save Settings",
                     onClick = {
-                        onSave(heroIndex, soundEnabled, autoDayEnabled)
+                        onSave(heroIndex, soundEnabled, autoDayEnabled, controlMode)
                         onDismiss()
                     },
                     modifier = Modifier

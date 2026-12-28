@@ -2,6 +2,7 @@ package com.example
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ChatMessage
 import com.example.data.CrystalAvatar
 import com.example.data.CrystalValleyRepository
 import com.example.data.PublicPlayer
@@ -71,6 +72,20 @@ class CrystalValleyViewModel(
                     (peer.updatedAt == null || (nowMs - peer.updatedAt.toDate().time) < 30_000L)
             }
         }
+        .catch { error ->
+            val fsErr = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (fsErr == null && error is CancellationException) throw error
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
+        )
+
+    val serverChatState: StateFlow<List<ChatMessage>> = repository.observeServerChat(uid)
         .catch { error ->
             val fsErr = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
@@ -385,6 +400,17 @@ class CrystalValleyViewModel(
     fun onGameLeaveServer() {
         viewModelScope.launch {
             repository.leaveServerPresence()
+        }
+    }
+
+    fun sendChatMessage(rawText: String) {
+        val text = rawText.trim().take(160)
+        if (text.isEmpty()) return
+        val name = cachedProfile?.username
+            ?.takeIf { UsernameRules.validate(it) == null }
+            ?: "Player"
+        viewModelScope.launch {
+            repository.sendServerChat(username = name, rawText = text)
         }
     }
 }
