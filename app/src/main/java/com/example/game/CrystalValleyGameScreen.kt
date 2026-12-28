@@ -384,7 +384,7 @@ fun CrystalValleyGameScreen(
                             cacheMode = WebSettings.LOAD_DEFAULT
                             allowFileAccess = true
                             useWideViewPort = true
-                            loadWithOverviewMode = true
+                            loadWithOverviewMode = false
                         }
                         addJavascriptInterface(
                             CrystalValleyJsBridge(
