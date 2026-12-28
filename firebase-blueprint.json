@@ -178,7 +178,7 @@
         "z": { "type": "number", "description": "World Z coordinate." },
         "face": { "type": "number", "description": "Facing yaw angle in radians." },
         "vehicle": { "type": "string", "enum": ["", "bike", "car"], "description": "Active vehicle type." },
-        "colorIndex": { "type": "integer", "description": "Vehicle paint color index (0-6)." },
+        "colorIndex": { "type": "integer", "description": "Vehicle paint/model index (0-7)." },
         "crystals": { "type": "integer", "description": "Crystals collected in current run (0-10)." },
         "inServer": { "type": "boolean", "description": "Whether player is actively inside Crystal Valley Server." },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Heartbeat server timestamp." }

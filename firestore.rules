@@ -268,7 +268,7 @@ service cloud.firestore {
              data.z is number && data.z >= -1500 && data.z <= 1500 &&
              data.face is number && data.face >= -100 && data.face <= 100 &&
              data.vehicle is string && data.vehicle in ['', 'bike', 'car'] &&
-             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 6 &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 7 &&
              data.crystals is int && data.crystals >= 0 && data.crystals <= 10 &&
              data.inServer is bool &&
              isValidTimestamp(data.updatedAt);

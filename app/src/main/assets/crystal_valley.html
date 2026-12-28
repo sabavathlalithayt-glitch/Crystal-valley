@@ -260,7 +260,104 @@ tube(g,dark,[0,.6,0],[0,1.05,.55],.07);tube(g,chrome,[.2,.45,.2],[.24,.42,-.95],
 tube(g,dark,[-.42,1.23,.55],[.42,1.23,.55],.035);for(const x of[-.34,.34]){tube(g,chrome,[x,1.23,.55],[x*1.3,1.48,.52],.015);ball(g,chrome,x*1.3,1.5,.52,.09,.06,.03)}
 ball(g,lamp,0,1.11,.82,.11,.11,.05);box(g,tail,.18,.09,.06,0,.86,-.95);return{g,wheels,paint}}
 function side(g,m,pts,width){const sh=new T.Shape(pts.map(p=>new T.Vector2(p[0],p[1]))),e=new T.ExtrudeGeometry(sh,{depth:width,bevelThickness:.08,bevelSize:.08,bevelSegments:3});e.rotateY(-1.5708);e.translate(width/2,0,0);return part(g,m,e,0,0,0)}
+let _triberTex=null;
+function triberTextures(){
+  if(_triberTex)return _triberTex;
+  const mk=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.needsUpdate=true;return t};
+  const plate=mk(256,64,(x,w,h)=>{x.fillStyle='#f8fafc';x.fillRect(0,0,w,h);x.strokeStyle='#111827';x.lineWidth=6;x.strokeRect(3,3,w-6,h-6);x.fillStyle='#1d4ed8';x.fillRect(6,6,30,h-12);x.fillStyle='#fff';x.font='bold 12px system-ui';x.textAlign='center';x.fillText('IND',21,40);x.fillStyle='#0f172a';x.font='bold 31px system-ui';x.textAlign='center';x.fillText('HR 16 Y 6039',144,43)});
+  const badge=mk(256,40,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#e5e7eb';x.font='bold 24px system-ui';x.textAlign='center';x.fillText('T  R  I  B  E  R',w/2,28)});
+  const alloy=mk(128,128,(x,w,h)=>{const c=64;x.fillStyle='#16181d';x.beginPath();x.arc(c,c,62,0,7);x.fill();x.strokeStyle='#374151';x.lineWidth=3;x.beginPath();x.arc(c,c,44,0,7);x.stroke();x.fillStyle='#cfd4dc';x.beginPath();x.arc(c,c,38,0,7);x.fill();x.fillStyle='#1f2937';for(let i=0;i<5;i++){const a=i*Math.PI*2/5;x.beginPath();x.moveTo(c+Math.cos(a-.22)*11,c+Math.sin(a-.22)*11);x.lineTo(c+Math.cos(a-.36)*34,c+Math.sin(a-.36)*34);x.lineTo(c+Math.cos(a+.36)*34,c+Math.sin(a+.36)*34);x.lineTo(c+Math.cos(a+.22)*11,c+Math.sin(a+.22)*11);x.closePath();x.fill()}x.fillStyle='#e5e7eb';x.beginPath();x.arc(c,c,10,0,7);x.fill();x.fillStyle='#6b7280';x.beginPath();x.arc(c,c,4,0,7);x.fill()});
+  const renault=mk(128,32,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#d1d5db';x.font='bold 18px system-ui';x.textAlign='left';x.fillText('RENAULT',6,23)});
+  _triberTex={
+    plate:new T.MeshBasicMaterial({map:plate}),
+    badge:new T.MeshBasicMaterial({map:badge,transparent:true}),
+    alloy:new T.MeshBasicMaterial({map:alloy}),
+    renault:new T.MeshBasicMaterial({map:renault,transparent:true})
+  };
+  return _triberTex;
+}
+function diamond(g,m,x,y,z,s){const d=part(g,m,new T.OctahedronGeometry(s,0),x,y,z);d.scale.set(.75,1.15,.22);return d}
+function makeTriber(g,wheels){
+  const tx=triberTextures(),silver=gl('.79,.81,.85'),clad=gl('.075,.08,.09'),skid=gl('.68,.71,.75'),trim=gl('.035,.04,.045'),beige=gl('.82,.77,.66'),amber=new T.MeshBasicMaterial({color:0xff8a2b});
+  // Main crossover-MPV body & signature stepped roofline
+  side(g,silver,[[-1.98,.38],[1.96,.38],[2.06,.68],[1.86,1.02],[1.06,1.18],[-1.84,1.22],[-2.04,.88]],1.66);
+  // Subtle hood creases
+  for(const s of[-.42,.42]){const c=box(g,silver,.14,.05,.88,s,1.16,1.38);c.rotation.x=.17}
+  // Upper cabin glass & stepped Triber roof
+  side(g,glass,[[-1.78,1.19],[1.02,1.17],[.46,1.76],[-1.62,1.81]],1.48);
+  // Solid metallic silver roof shell (stepped taller toward rear)
+  box(g,silver,1.52,.10,1.22,0,1.82,-.12);
+  box(g,silver,1.52,.12,1.02,0,1.86,-1.14);
+  // Black pillars (A/B/C) + rain visor strip along side windows
+  for(const s of[-.79,.79]){
+    box(g,trim,.05,.52,.11,s,-.1+1.52,.04);
+    box(g,trim,.05,.54,.12,s,1.50,-.84);
+    box(g,trim,.05,.06,2.15,s,1.74,-.42);
+    // Rain-visor brow & chrome door handles
+    box(g,silver,.07,.06,.19,s+.04*Math.sign(s),1.11,.10);
+    box(g,silver,.07,.06,.19,s+.04*Math.sign(s),1.14,-.78);
+    // Body-colored ORVM wing mirrors
+    const st=box(g,clad,.16,.07,.09,s+.10*Math.sign(s),1.23,.74);st.rotation.z=Math.sign(s)*.15;
+    ball(g,silver,s+.18*Math.sign(s),1.27,.72,.13,.09,.12);
+    // Iconic black lower door cladding + thin chrome sill line
+    box(g,clad,.055,.19,1.82,s+.05*Math.sign(s),.56,-.04);
+    box(g,chrome,.04,.025,2.08,s+.055*Math.sign(s),.44,-.04);
+  }
+  // Visible beige/cream interior seats & dark headrests + steering wheel
+  for(const s of[-.36,.36]){box(g,beige,.44,.42,.20,s,1.32,.20);box(g,clad,.24,.18,.14,s,1.58,.18)}
+  part(g,clad,new T.TorusGeometry(.16,.025,6,12),-.36,1.25,.56).rotation.x=.55;
+  // Twin black roof rails + short black front roof antenna
+  for(const s of[-.58,.58]){box(g,clad,.07,.09,1.88,s,1.94,-.60);for(const z of[-1.42,-.58,.24])box(g,clad,.08,.07,.14,s,1.89,z)}
+  const ant=cyl(g,clad,.015,.36,0,2.06,.48);ant.rotation.x=-.28;
+  // Front fascia: V-shaped glossy black grille + twin chrome slats + Renault diamond
+  box(g,trim,1.16,.24,.09,0,.92,2.06);
+  for(const y of[.96,.88])box(g,chrome,1.10,.028,.11,0,y,2.07);
+  diamond(g,chrome,0,.93,2.11,.13);
+  // Swept-back projector headlights + amber indicator accent
+  for(const s of[-.66,.66]){
+    box(g,trim,.40,.17,.14,s,.96,2.00).rotation.y=s>0?-.20:.20;
+    ball(g,lamp,s,.96,2.06,.11,.06,.05);
+    box(g,amber,s+Math.sign(s)*.11,.91,2.04,.10,.04,.06);
+    // Corner black fog-lamp bezel
+    box(g,clad,.28,.16,.11,s,.63,2.03).rotation.y=s>0?-.18:.18;
+  }
+  // Front lower black bumper air-dam + silver skid plate + HSRP plate
+  box(g,clad,1.62,.16,.12,0,.44,2.06);
+  box(g,skid,.96,.08,.14,0,.40,2.08);
+  part(g,tx.plate,new T.PlaneGeometry(.56,.14),0,.69,2.13);
+  // Rear fascia: eagle-wing wrap tail lights + Renault diamond + TRIBER + HR 16 Y 6039
+  for(const s of[-.63,.63]){
+    box(g,tail,.46,.16,.12,s,1.12,-1.98);
+    box(g,lamp,.22,.06,.13,s-Math.sign(s)*.06,1.13,-1.99);
+    box(g,chrome,.48,.025,.13,s,1.21,-1.99);
+  }
+  diamond(g,chrome,0,1.17,-2.06,.12);
+  const tr=part(g,tx.badge,new T.PlaneGeometry(.76,.12),0,1.02,-2.08);tr.rotation.y=Math.PI;
+  const rp=part(g,tx.plate,new T.PlaneGeometry(.56,.14),0,.85,-2.08);rp.rotation.y=Math.PI;
+  // Rear chrome tailgate strip + small RENAULT badge + rear wiper + high-mount stop lamp
+  box(g,chrome,1.38,.026,.06,0,.67,-2.06);
+  const rb=part(g,tx.renault,new T.PlaneGeometry(.30,.075),-.56,.58,-2.08);rb.rotation.y=Math.PI;
+  box(g,clad,.36,.035,.05,-.08,1.35,-1.92);
+  box(g,tail,.42,.05,.06,0,1.81,-1.74);
+  // Rear black bumper cladding + silver skid plate + exhaust tip
+  box(g,clad,1.66,.20,.14,0,.44,-2.04);
+  box(g,skid,1.02,.08,.16,0,.38,-2.06);
+  cyl(g,gl('.42,.38,.34'),.045,.20,-.48,.31,-2.06).rotation.x=1.5708;
+  // Matte black wheel-arch cladding + multi-spoke alloy wheels
+  for(const sx of[-.85,.85])for(const sz of[-1.26,1.26]){
+    const arch=part(g,clad,new T.TorusGeometry(.44,.055,6,14,Math.PI),sx,.42,sz);
+    arch.rotation.y=Math.PI/2;
+    const wh=wheel(g,sx,.40,sz,.40,.11);
+    for(const sideX of[-.102,.102]){
+      const cap=new T.Mesh(new T.CircleGeometry(.28,14),tx.alloy);
+      cap.position.x=sideX;cap.rotation.y=sideX>0?Math.PI/2:-Math.PI/2;
+      wh.add(cap);
+    }
+    wheels.push(wh);
+  }
+}
 function makeCar(i){const g=new T.Group(),paint=[],wheels=[];g.rotation.order='YXZ';scene.add(g);
+if(i==7){makeTriber(g,wheels);return{g,wheels,paint}}
 const m=gl(['.9,.6,.02','.02,.08,.35','.02,.02,.025','.03,.14,.03','.85,.75,.08','.7,.04,.02','.75,.77,.8'][i]),white=gl('.8,.8,.82');
 const w=(r,x,z)=>{for(const a of[-x,x])for(const b of[-z,z])wheels.push(wheel(g,a,r,b,r,r*.28))};
 const lights=(y,z)=>{for(const x of[-.6,.6]){box(g,lamp,.35,.15,.08,x,y,z);box(g,tail,.35,.15,.08,x,y,-z)}};
@@ -297,8 +394,8 @@ part(serp,jade,new T.TubeGeometry(new T.CatmullRomCurve3(coil),160,1,8),0,0,0);b
 for(const s of[-1,1]){part(serp,gold,new T.ConeGeometry(.35,3,6),s*.7,21.5,6.4).rotation.x=-.9;part(serp,glow,new T.SphereGeometry(.28,8,6),s*1.05,20.7,8.3)}
 const gate=new T.Group();gate.position.set(0,CY,CZ+304);chunkAt(CZ+273).add(gate);for(const s of[-10,10]){box(gate,teal,1.4,9,1.4,s,4.5,0);boxes.push([s,CZ+304,.7])}box(gate,teal,21.4,1,1.4,0,9,0);label(gate,'Crystal City');const sign=gate.children[gate.children.length-1];sign.position.y=11;sign.scale.set(12,3,1);
 const rides={bike:makeBike(0),car:makeCar(1)},look={bike:0,car:1},bike=rides.bike.g;
-const models=[['Sports car','car',0,[1,1,1],38],['Open-top car','car',1,[1,1,1],32],['Police car','car',2,[1,1,1],34],['Jeep','car',3,[1,1,1],26],['Banana car','car',4,[1,1,1],24],['Muscle car','car',5,[1,1,1],36],['Family SUV','car',6,[1,1,1],28],['Commuter bike','bike',0,[1,1,1],22],['Racer bike','bike',1,[1,.92,1.08],32],['Cruiser bike','bike',2,[1.15,.95,1.18],25]],speeds={car:50,bike:35};models.forEach(q=>q[4]=Math.round(q[4]*1.6));
-models.forEach((m,i)=>{const s=stops[0],d=(m[1]=='car'?makeCar:makeBike)(m[2]).g;d.scale.set(...m[3]);d.position.set(s.x+(i<4?3:-3),s.y,s.z+(i<4?(i-1.5)*5.5:i<7?(i-5)*5.5:10+(i-8)*1.5));d.rotation.y=s.rot});
+const models=[['Sports car','car',0,[1,1,1],38],['Open-top car','car',1,[1,1,1],32],['Police car','car',2,[1,1,1],34],['Jeep','car',3,[1,1,1],26],['Banana car','car',4,[1,1,1],24],['Muscle car','car',5,[1,1,1],36],['Family SUV','car',6,[1,1,1],28],['Renault Triber','car',7,[1,1,1],33],['Commuter bike','bike',0,[1,1,1],22],['Racer bike','bike',1,[1,.92,1.08],32],['Cruiser bike','bike',2,[1.15,.95,1.18],25]],speeds={car:50,bike:35};models.forEach(q=>q[4]=Math.round(q[4]*1.6));
+models.forEach((m,i)=>{const s=stops[0],d=(m[1]=='car'?makeCar:makeBike)(m[2]).g;d.scale.set(...m[3]);d.position.set(s.x+(i<4?3:i<8?-3.2:3),s.y,s.z+(i<4?(i-1.5)*5.8:i<8?(i-5.5)*5.8:14+(i-9)*2.0));d.rotation.y=s.rot});
 bike.position.set(roadX(0)+3,H(roadX(0)+3,0),0);rides.car.g.visible=false;
 let lastK=0,spd=0,vy=0,air=false,engine=false,steer=0,roll=0,ac,osc,vol;
 const arms=[-1,1].map(x=>({x,m:part(scene,red,new T.CylinderGeometry(.09,.08,1,8),0,0,0)}));
@@ -335,7 +432,7 @@ if(_cvBridge&&_cvBridge.onPresenceUpdate){
         z:Math.max(-1500,Math.min(1500,+(d.z||0).toFixed(2))),
         f:+wf.toFixed(2),
         v:d.v==='bike'||d.v==='car'?d.v:'',
-        c:Math.max(0,Math.min(6,d.c|0)),
+        c:Math.max(0,Math.min(7,d.c|0)),
         p:Math.max(0,Math.min(10,d.p|0)),
         s:1
       };
@@ -372,7 +469,7 @@ function sync(now){if(!room||!room.connected())return;const interval=_cvBridge?4
 const seen=new Set();for(const q of room.peers()){const d=q.presence;if(q.sameTab||!server||d.s!==1||!Number.isFinite(d.x)||!Number.isFinite(d.z)||!Number.isFinite(d.f))continue;seen.add(q.peer);let o=others.get(q.peer);const pname=q.username||'Player';
 if(!o){o={name:pname,g:new T.Group(),man:person(col('.95,.4,.7')),bike:makeBike(0),car:makeCar(0)};o.g.add(o.man,o.bike.g,o.car.g);scene.add(o.g);label(o.g,pname);o.g.position.set(d.x,0,d.z);others.set(q.peer,o);say(pname+' joined your server!')}o.name=pname;o.p=d.p|0;
 const x=mix(o.g.position.x,T.MathUtils.clamp(d.x,-190,190),.18),z=mix(o.g.position.z,d.z,.18);o.g.position.set(x,d.v&&Number.isFinite(d.y)?T.MathUtils.clamp(d.y,-2,60):H(x,z),z);
-for(const k of['man','bike','car']){const e=k=='man'?o.man:o[k].g;e.rotation.y=d.f;e.visible=k=='car'?d.v=='car':k=='bike'?d.v=='bike':d.v!='car';if(k!='man')if(k=='car'&&d.v=='car'&&o.style!==d.c&&d.c>=0&&d.c<7){o.g.remove(o.car.g);o.car=makeCar(d.c|0);o.g.add(o.car.g);o.style=d.c}o[k].paint.forEach(p=>p.material=gl(hues[[0,1,2].includes(d.c)?d.c:0]))}}
+for(const k of['man','bike','car']){const e=k=='man'?o.man:o[k].g;e.rotation.y=d.f;e.visible=k=='car'?d.v=='car':k=='bike'?d.v=='bike':d.v!='car';if(k!='man')if(k=='car'&&d.v=='car'&&o.style!==d.c&&d.c>=0&&d.c<8){o.g.remove(o.car.g);o.car=makeCar(d.c|0);o.g.add(o.car.g);o.style=d.c}if(o[k].paint.length)o[k].paint.forEach(p=>p.material=gl(hues[[0,1,2].includes(d.c)?d.c:0]))}}
 for(const[id,o]of others)if(!seen.has(id)){scene.remove(o.g);others.delete(id)}$('on').textContent=server?`Players online: ${seen.size+1}`:(cvUsername&&cvUsername!=='Player'?'Player: '+cvUsername:'Solo')}
 $('act').onclick=use;
 const keys={},pads={};let yaw=0,pitch=.25,phase=0,face=0,got=0;const me=V(roadX(0),0,0);

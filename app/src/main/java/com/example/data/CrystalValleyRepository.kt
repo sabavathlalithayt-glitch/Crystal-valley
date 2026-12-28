@@ -471,7 +471,7 @@ class CrystalValleyRepository(private val db: FirebaseFirestore) {
                     "z" to z.coerceIn(-1500.0, 1500.0),
                     "face" to wrappedFace,
                     "vehicle" to safeVehicle,
-                    "colorIndex" to colorIndex.coerceIn(0L, 6L),
+                    "colorIndex" to colorIndex.coerceIn(0L, 7L),
                     "crystals" to crystals.coerceIn(0L, 10L),
                     "inServer" to inServer,
                     "updatedAt" to FieldValue.serverTimestamp()
